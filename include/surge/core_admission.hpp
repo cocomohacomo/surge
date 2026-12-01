@@ -67,7 +67,7 @@ class CoreAdmissionEngine {
     CognitiveBiasInput input;
     input.has_target_cluster = projection.projection.has_target_cluster;
     if (input.has_target_cluster) input.distance = projection.projection.distance;
-    input.metric = {CognitiveBiasMetricDirection::DistanceLowerIsCloser, 0.0, 1.0};
+    input.metric = snapshot.metric;
     input.signals = snapshot.signals;
     const auto bias = CognitiveBiasEngine::evaluate(input, policy);
     decision.evaluated = true;
