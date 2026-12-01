@@ -1,6 +1,6 @@
 # SURGE Cognitive Bias Engine v0.1
 
-**Status:** Initial deterministic Core policy implementation; not yet wired into atomic minimal-projection admission.  
+**Status:** Deterministic evaluator now supports explicit UNKNOWN axes; Core Admission decision API has been introduced, but graph/journal integration is still pending.  
 **Normative parent:** `SPECIFICATION_v1.1.md` (v1.1.1 clarification)
 
 ## 1. Responsibility
@@ -26,7 +26,7 @@ Cognitive classification is an internal organizing bias (for example ASSOCIATION
 | Novelty | Core's existing information/context inventory | Newness relative to current memory |
 | Recurrence | Core's retained temporal history | Repeated activation, guarded against frequency-only importance |
 
-These are Core-derived signals. They are not required Projector output. Each signal is normalized to [0,1] in the policy input. Unknown signals must eventually be represented explicitly as unknown; the initial C++ API currently accepts normalized numeric signals, so the admission integration must define missing-signal handling before production use.
+These are Core-derived signals. They are not required Projector output. Each signal is normalized to [0,1] in the policy input. Unknown signals are represented by a known-bit mask. Only observed axes are validated and included in the denominator; UNKNOWN is not silently treated as zero. If all internal axes are unknown and no target association exists, the evaluator returns UNRESOLVED with zero weight.
 
 ## 3. Deterministic baseline policy
 
