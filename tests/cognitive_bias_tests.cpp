@@ -54,5 +54,41 @@ int main() {
   input.distance = 1.0;
   assert(CognitiveBiasEngine::evaluate(input, invalid_policy).error ==
       "COGNITIVE_BIAS_POLICY_WEIGHT_INVALID");
+
+  // UNKNOWN is not treated as an observed zero. Only the known novelty axis
+  // participates, and its weight is normalized against itself.
+  input.has_target_cluster = false;
+  input.distance.reset();
+  input.signals = {};
+  input.signals.known_mask = NoveltyKnown;
+  input.signals.novelty = 0.8;
+  input.signals.focus_alignment = std::numeric_limits<double>::quiet_NaN();
+  const auto partial = CognitiveBiasEngine::evaluate(input);
+  assert(partial.accepted);
+  assert(partial.classification == CognitiveBiasClass::Novelty);
+  assert(std::abs(partial.membership_weight - 0.8) < 1e-12);
+  assert(partial.observed_signal_mask == NoveltyKnown);
+
+  // All axes UNKNOWN must defer to Unresolved, not silently imply no bias.
+  input.signals = {};
+  input.signals.known_mask = 0;
+  const auto unknown = CognitiveBiasEngine::evaluate(input);
+  assert(unknown.accepted);
+  assert(unknown.classification == CognitiveBiasClass::Unresolved);
+  assert(unknown.membership_weight == 0.0);
+  assert(unknown.observed_signal_mask == 0);
+
+  // Target association is still available independently of unknown internal signals.
+  input.has_target_cluster = true;
+  input.distance = 1.0;
+  input.metric = {CognitiveBiasMetricDirection::DistanceLowerIsCloser, 0.0, 1.0};
+  const auto target_only = CognitiveBiasEngine::evaluate(input);
+  assert(target_only.accepted);
+  assert(target_only.classification == CognitiveBiasClass::Association);
+  assert(std::abs(target_only.membership_weight - 1.0) < 1e-12);
+
+  input.signals.known_mask = 0x80;
+  assert(CognitiveBiasEngine::evaluate(input).error ==
+      "COGNITIVE_BIAS_SIGNAL_MASK_INVALID");
   return 0;
 }
