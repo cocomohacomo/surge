@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -14,13 +15,16 @@ enum class CognitiveBiasMetricDirection {
 };
 
 enum class CognitiveBiasClass {
-  Association,
-  Focus,
-  Interest,
-  QuestionPressure,
-  Novelty,
-  Recurrence,
-  Unresolved
+  Association, Focus, Interest, QuestionPressure, Novelty, Recurrence, Unresolved
+};
+
+enum CognitiveBiasSignalBit : std::uint8_t {
+  FocusAlignmentKnown = 1U << 0,
+  InterestActivationKnown = 1U << 1,
+  QuestionPressureKnown = 1U << 2,
+  NoveltyKnown = 1U << 3,
+  RecurrenceKnown = 1U << 4,
+  AllCognitiveBiasSignalsKnown = (1U << 5) - 1U
 };
 
 struct CognitiveBiasMetric {
@@ -30,12 +34,14 @@ struct CognitiveBiasMetric {
 };
 
 struct CognitiveBiasSignals {
-  // These signals are read from SURGE-owned state, never from the Projector.
+  // Values are meaningful only when the corresponding known_mask bit is set.
+  // Default preserves legacy callers that explicitly supply complete signals.
   double focus_alignment{0.0};
   double interest_activation{0.0};
   double unresolved_question_pressure{0.0};
   double novelty{0.0};
   double recurrence{0.0};
+  std::uint8_t known_mask{AllCognitiveBiasSignalsKnown};
 };
 
 struct CognitiveBiasPolicy {
@@ -65,6 +71,7 @@ struct CognitiveBiasResult {
   std::string policy_id;
   std::string policy_version;
   CognitiveBiasSignals evaluated_signals;
+  std::uint8_t observed_signal_mask{0};
   double association_contribution{0.0};
   double focus_contribution{0.0};
   double interest_contribution{0.0};
@@ -76,7 +83,7 @@ struct CognitiveBiasResult {
 class CognitiveBiasEngine {
  public:
   static CognitiveBiasResult evaluate(const CognitiveBiasInput& input,
-                                      const CognitiveBiasPolicy& policy = {}) {
+                                    const CognitiveBiasPolicy& policy = {}) {
     CognitiveBiasResult result;
     result.policy_id = policy.policy_id;
     result.policy_version = policy.policy_version;
@@ -87,23 +94,25 @@ class CognitiveBiasEngine {
     const double weights[] = {policy.association_weight, policy.focus_weight,
       policy.interest_weight, policy.question_weight, policy.novelty_weight,
       policy.recurrence_weight};
-    double weight_sum = 0.0;
     for (double weight : weights) {
       if (!std::isfinite(weight) || weight < 0.0) {
         result.error = "COGNITIVE_BIAS_POLICY_WEIGHT_INVALID";
         return result;
       }
-      weight_sum += weight;
     }
-    if (!std::isfinite(weight_sum) || weight_sum <= 0.0) {
-      result.error = "COGNITIVE_BIAS_POLICY_WEIGHT_SUM_INVALID";
+    const auto mask = input.signals.known_mask;
+    if ((mask & static_cast<std::uint8_t>(~AllCognitiveBiasSignalsKnown)) != 0U) {
+      result.error = "COGNITIVE_BIAS_SIGNAL_MASK_INVALID";
       return result;
     }
-    const double signals[] = {input.signals.focus_alignment,
+    const double values[] = {input.signals.focus_alignment,
       input.signals.interest_activation, input.signals.unresolved_question_pressure,
       input.signals.novelty, input.signals.recurrence};
-    for (double signal : signals) {
-      if (!std::isfinite(signal) || signal < 0.0 || signal > 1.0) {
+    const std::uint8_t bits[] = {FocusAlignmentKnown, InterestActivationKnown,
+      QuestionPressureKnown, NoveltyKnown, RecurrenceKnown};
+    for (std::size_t i = 0; i < 5; ++i) {
+      if ((mask & bits[i]) == 0U) continue;
+      if (!std::isfinite(values[i]) || values[i] < 0.0 || values[i] > 1.0) {
         result.error = "COGNITIVE_BIAS_SIGNAL_OUT_OF_RANGE";
         return result;
       }
@@ -120,42 +129,46 @@ class CognitiveBiasEngine {
       const double normalized = (*input.distance - input.metric.minimum) /
           (input.metric.maximum - input.metric.minimum);
       result.association_affinity =
-          input.metric.direction == CognitiveBiasMetricDirection::DistanceLowerIsCloser
-              ? 1.0 - normalized : normalized;
+        input.metric.direction == CognitiveBiasMetricDirection::DistanceLowerIsCloser
+            ? 1.0 - normalized : normalized;
     } else if (input.distance) {
       result.error = "COGNITIVE_BIAS_DISTANCE_WITHOUT_TARGET";
       return result;
     }
 
     result.evaluated_signals = input.signals;
+    result.observed_signal_mask = mask;
     result.association_contribution = input.has_target_cluster
         ? policy.association_weight * result.association_affinity : 0.0;
-    result.focus_contribution = policy.focus_weight * input.signals.focus_alignment;
-    result.interest_contribution = policy.interest_weight * input.signals.interest_activation;
-    result.question_contribution = policy.question_weight * input.signals.unresolved_question_pressure;
-    result.novelty_contribution = policy.novelty_weight * input.signals.novelty;
-    result.recurrence_contribution = policy.recurrence_weight * input.signals.recurrence;
     const double contributions[] = {result.association_contribution,
-      result.focus_contribution, result.interest_contribution,
-      result.question_contribution, result.novelty_contribution,
-      result.recurrence_contribution};
+      (mask & FocusAlignmentKnown) ? policy.focus_weight * values[0] : 0.0,
+      (mask & InterestActivationKnown) ? policy.interest_weight * values[1] : 0.0,
+      (mask & QuestionPressureKnown) ? policy.question_weight * values[2] : 0.0,
+      (mask & NoveltyKnown) ? policy.novelty_weight * values[3] : 0.0,
+      (mask & RecurrenceKnown) ? policy.recurrence_weight * values[4] : 0.0};
+    const double active_weights[] = {input.has_target_cluster ? policy.association_weight : 0.0,
+      (mask & FocusAlignmentKnown) ? policy.focus_weight : 0.0,
+      (mask & InterestActivationKnown) ? policy.interest_weight : 0.0,
+      (mask & QuestionPressureKnown) ? policy.question_weight : 0.0,
+      (mask & NoveltyKnown) ? policy.novelty_weight : 0.0,
+      (mask & RecurrenceKnown) ? policy.recurrence_weight : 0.0};
     const CognitiveBiasClass classes[] = {
       CognitiveBiasClass::Association, CognitiveBiasClass::Focus,
       CognitiveBiasClass::Interest, CognitiveBiasClass::QuestionPressure,
-      CognitiveBiasClass::Novelty, CognitiveBiasClass::Recurrence
-    };
-    double total = 0.0;
+      CognitiveBiasClass::Novelty, CognitiveBiasClass::Recurrence};
+    double total = 0.0, active_weight_sum = 0.0, strongest = 0.0;
     std::size_t selected = 0;
-    double strongest = -1.0;
+    bool any_observed = input.has_target_cluster;
     for (std::size_t i = 0; i < 6; ++i) {
       total += contributions[i];
-      if (contributions[i] > strongest) {
-        strongest = contributions[i];
-        selected = i;
-      }
+      active_weight_sum += active_weights[i];
+      if (active_weights[i] > 0.0) any_observed = true;
+      if (contributions[i] > strongest) { strongest = contributions[i]; selected = i; }
     }
-    result.membership_weight = std::clamp(total / weight_sum, 0.0, 1.0);
-    result.classification = strongest <= 0.0
+    if (active_weight_sum > 0.0) {
+      result.membership_weight = std::clamp(total / active_weight_sum, 0.0, 1.0);
+    }
+    result.classification = strongest <= 0.0 || !any_observed
         ? CognitiveBiasClass::Unresolved : classes[selected];
     result.accepted = true;
     result.error.clear();
