@@ -56,12 +56,29 @@ class CoreAdmissionEngine {
       const CognitiveBiasPolicy& policy = {}) {
     CoreAdmissionDecision decision;
     decision.projection_id = projection.projection_id;
+    if (projection.projection_id.empty() || projection.projection.information.empty()) {
+      decision.error = "CORE_ADMISSION_PROJECTION_INVALID";
+      return decision;
+    }
+    if (projection.projection.has_target_cluster && projection.projection.target_cluster.empty()) {
+      decision.error = "CORE_ADMISSION_TARGET_INVALID";
+      return decision;
+    }
+    if (!projection.projection.has_target_cluster && !projection.projection.target_cluster.empty()) {
+      decision.error = "CORE_ADMISSION_NULL_TARGET_INVALID";
+      return decision;
+    }
     decision.target_cluster = projection.projection.has_target_cluster
         ? projection.projection.target_cluster : std::string{};
     CoreAdmissionSignalSnapshot snapshot;
     std::string error;
     if (!signal_provider.derive(projection, graph_state, snapshot, error)) {
       decision.error = error.empty() ? "CORE_ADMISSION_SIGNAL_DERIVATION_FAILED" : error;
+      return decision;
+    }
+    if (snapshot.provider_id.empty() || snapshot.provider_version.empty() ||
+        snapshot.source_state_digest.empty()) {
+      decision.error = "CORE_ADMISSION_SIGNAL_PROVENANCE_INVALID";
       return decision;
     }
     CognitiveBiasInput input;
