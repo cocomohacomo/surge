@@ -12,6 +12,7 @@ namespace surge {
 // Projection contains only information, optional nearest-cluster hint and metric.
 struct CoreAdmissionSignalSnapshot {
   CognitiveBiasSignals signals;
+  CognitiveBiasMetric metric;
   std::string source_state_digest;
   std::string provider_id;
   std::string provider_version;
@@ -74,6 +75,11 @@ class CoreAdmissionEngine {
     std::string error;
     if (!signal_provider.derive(projection, graph_state, snapshot, error)) {
       decision.error = error.empty() ? "CORE_ADMISSION_SIGNAL_DERIVATION_FAILED" : error;
+      return decision;
+    }
+    if (snapshot.provider_id.empty() || snapshot.provider_version.empty() ||
+        snapshot.source_state_digest.empty()) {
+      decision.error = "CORE_ADMISSION_SIGNAL_PROVENANCE_INVALID";
       return decision;
     }
     if (snapshot.provider_id.empty() || snapshot.provider_version.empty() ||
