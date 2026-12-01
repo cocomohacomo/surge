@@ -82,11 +82,6 @@ class CoreAdmissionEngine {
       decision.error = "CORE_ADMISSION_SIGNAL_PROVENANCE_INVALID";
       return decision;
     }
-    if (snapshot.provider_id.empty() || snapshot.provider_version.empty() ||
-        snapshot.source_state_digest.empty()) {
-      decision.error = "CORE_ADMISSION_SIGNAL_PROVENANCE_INVALID";
-      return decision;
-    }
     CognitiveBiasInput input;
     input.has_target_cluster = projection.projection.has_target_cluster;
     if (input.has_target_cluster) input.distance = projection.projection.distance;
