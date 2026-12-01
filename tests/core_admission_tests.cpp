@@ -33,7 +33,6 @@ int main() {
   assert(decision.membership_weight == 0.7);
   assert(decision.signal_state_digest == "graph-state-digest");
 
-  provider = TestSignalProvider{};
   // A provider that reports no observed axes causes safe unresolved deferral.
   class UnknownProvider final : public surge::CoreAdmissionSignalProvider {
    public:
@@ -41,6 +40,7 @@ int main() {
         surge::CoreAdmissionSignalSnapshot& out, std::string&) const override {
       out.provider_id = "unknown-provider";
       out.provider_version = "1";
+      out.source_state_digest = "graph-state-unknown";
       out.signals.known_mask = 0;
       return true;
     }
