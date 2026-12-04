@@ -1,5 +1,6 @@
 #include "surge/core_admission.hpp"
 #include <cassert>
+#include <cmath>
 #include <string>
 
 class TestSignalProvider final : public surge::CoreAdmissionSignalProvider {
@@ -30,7 +31,7 @@ int main() {
   assert(decision.evaluated && decision.accepted);
   assert(!decision.defer_to_unresolved);
   assert(decision.classification == surge::CognitiveBiasClass::Novelty);
-  assert(decision.membership_weight == 0.7);
+  assert(std::abs(decision.membership_weight - 0.7) < 1e-12);
   assert(decision.signal_state_digest == "graph-state-digest");
 
   // A provider that reports no observed axes causes safe unresolved deferral.
