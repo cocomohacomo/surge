@@ -55,6 +55,7 @@ def main():
         raise AssertionError("SURGE v1.1 fixture inventory mismatch")
     for case in v11_cases:
         projection = {k: v for k, v in case.items() if k != "id"}
+        projection["schema_version"] = v11_suite["schema_version"]
         errors = list(v11_validator.iter_errors(projection))
         if errors:
             raise AssertionError(f"invalid SURGE v1.1 projection {case.get('id')}: {errors}")
