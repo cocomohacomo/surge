@@ -330,9 +330,9 @@ jobs:
           report = json.loads(Path(os.environ["REPORT"]).read_text(encoding="utf-8"))
           with open(os.environ["SUMMARY"], "a", encoding="utf-8") as out:
               out.write("## Japanese CPU projector model smoke benchmark\\n\\n")
-              out.write("| Model | GGUF bytes | Valid JSON cases | Marker hits | Mean seconds |\\n|---|---:|---:|---:|---:|\\n")
+              out.write("| Model | GGUF bytes | Valid projections | Correct targets | Mean seconds |\\n|---|---:|---:|---:|---:|\\n")
               for model in report["models"]:
-                  out.write(f"| {model['name']} | {model['file_bytes']} | {model['json_valid_cases']}/5 | {model['expected_marker_hits']}/{model['expected_marker_total']} | {model['mean_elapsed_seconds']} |\\n")
+                  out.write(f"| {model['name']} | {model['file_bytes']} | {model['valid_projection_cases']}/5 | {model['correct_target_cases']}/5} | {model['mean_elapsed_seconds']} |\\n")
               out.write("\\nThis is a five-case synthetic smoke test, not a semantic-quality certification or target-device benchmark.\\n")
           PY
           cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
