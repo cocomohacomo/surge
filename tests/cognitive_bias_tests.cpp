@@ -22,6 +22,7 @@ int main() {
   assert(lower_distance.accepted);
   assert(std::abs(lower_distance.association_affinity - 1.0) < 1e-12);
 
+  input.distance = 100.0; // Zero association affinity isolates Focus.
   input.signals = {1.0, 0.0, 0.0, 0.0, 0.0};
   const auto focused = CognitiveBiasEngine::evaluate(input);
   assert(focused.accepted);
