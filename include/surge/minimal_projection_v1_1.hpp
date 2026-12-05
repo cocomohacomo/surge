@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <regex>
 
 namespace surge {
 
@@ -66,12 +67,40 @@ enum class MinimalProjectionV11Error {
   InventoryRevisionMissing
 };
 
+inline bool minimal_projection_v11_datetime_valid(const std::string& value) {
+  static const std::regex pattern(
+      R"(^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$)");
+  if (!std::regex_match(value, pattern)) return false;
+  const int month = std::stoi(value.substr(5, 2));
+  const int day = std::stoi(value.substr(8, 2));
+  const int hour = std::stoi(value.substr(11, 2));
+  const int minute = std::stoi(value.substr(14, 2));
+  const int second = std::stoi(value.substr(17, 2));
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+  const int year = std::stoi(value.substr(0, 4));
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  const int days[] = {31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (day < 1 || day > days[month - 1]) return false;
+  const auto zone = value.find_last_of("Z+-");
+  if (value[zone] != 'Z') {
+    const int offset_hour = std::stoi(value.substr(zone + 1, 2));
+    const int offset_minute = std::stoi(value.substr(zone + 4, 2));
+    if (offset_hour > 23 || offset_minute > 59) return false;
+  }
+  return true;
+}
+
+inline bool minimal_projection_v11_digest_valid(const std::string& value) {
+  static const std::regex pattern("^[a-f0-9]{64}$");
+  return std::regex_match(value, pattern);
+}
+
 inline MinimalProjectionV11Error validate_minimal_projection_v11(
     const MinimalProjectionV11& value) {
   if (value.schema_version != "1.1.0")
     return MinimalProjectionV11Error::SchemaVersionInvalid;
   if (value.packet_id.empty() || value.idempotency_key.empty() ||
-      value.source_id.empty() || value.observed_at.empty())
+      value.source_id.empty() || !minimal_projection_v11_datetime_valid(value.observed_at))
     return MinimalProjectionV11Error::MissingEnvelopeField;
   if (value.information.find_first_not_of(" \t\r\n") == std::string::npos)
     return MinimalProjectionV11Error::InformationBlank;
@@ -86,6 +115,8 @@ inline MinimalProjectionV11Error validate_minimal_projection_v11(
     return MinimalProjectionV11Error::MetricProfileInvalid;
   if (value.inventory_revision.empty())
     return MinimalProjectionV11Error::InventoryRevisionMissing;
+  if (value.information_digest && !minimal_projection_v11_digest_valid(*value.information_digest))
+    return MinimalProjectionV11Error::MissingEnvelopeField;
   return MinimalProjectionV11Error::None;
 }
 
