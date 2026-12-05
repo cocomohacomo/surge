@@ -10,6 +10,7 @@ int main() {
   input.distance = 100.0;
   input.metric = {CognitiveBiasMetricDirection::SimilarityHigherIsCloser, 0.0, 100.0};
   input.signals = {0.2, 0.1, 0.0, 0.1, 0.0};
+  input.signals.known_mask = AllCognitiveBiasSignalsKnown;
   const auto association = CognitiveBiasEngine::evaluate(input);
   assert(association.accepted);
   assert(association.classification == CognitiveBiasClass::Association);
@@ -24,6 +25,7 @@ int main() {
 
   input.distance = 100.0; // Zero association affinity isolates Focus.
   input.signals = {1.0, 0.0, 0.0, 0.0, 0.0};
+  input.signals.known_mask = AllCognitiveBiasSignalsKnown;
   const auto focused = CognitiveBiasEngine::evaluate(input);
   assert(focused.accepted);
   assert(focused.classification == CognitiveBiasClass::Focus);
@@ -31,6 +33,7 @@ int main() {
   input.has_target_cluster = false;
   input.distance.reset();
   input.signals = {0.0, 0.0, 0.0, 1.0, 0.0};
+  input.signals.known_mask = AllCognitiveBiasSignalsKnown;
   const auto novel = CognitiveBiasEngine::evaluate(input);
   assert(novel.accepted);
   assert(novel.classification == CognitiveBiasClass::Novelty);
@@ -40,6 +43,7 @@ int main() {
   assert(CognitiveBiasEngine::evaluate(input).error ==
       "COGNITIVE_BIAS_DISTANCE_WITHOUT_TARGET");
   input.distance.reset();
+  input.signals.known_mask = FocusAlignmentKnown;
   input.signals.focus_alignment = std::numeric_limits<double>::quiet_NaN();
   assert(CognitiveBiasEngine::evaluate(input).error ==
       "COGNITIVE_BIAS_SIGNAL_OUT_OF_RANGE");
