@@ -64,12 +64,13 @@ enum class MinimalProjectionV11Error {
   TargetDistanceMismatch,
   DistanceNotFinite,
   MetricProfileInvalid,
-  InventoryRevisionMissing
+  InventoryRevisionMissing,
+  InformationDigestInvalid
 };
 
 inline bool minimal_projection_v11_datetime_valid(const std::string& value) {
   static const std::regex pattern(
-      R"(^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$)");
+      R"(^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$)");
   if (!std::regex_match(value, pattern)) return false;
   const int month = std::stoi(value.substr(5, 2));
   const int day = std::stoi(value.substr(8, 2));
@@ -116,7 +117,7 @@ inline MinimalProjectionV11Error validate_minimal_projection_v11(
   if (value.inventory_revision.empty())
     return MinimalProjectionV11Error::InventoryRevisionMissing;
   if (value.information_digest && !minimal_projection_v11_digest_valid(*value.information_digest))
-    return MinimalProjectionV11Error::MissingEnvelopeField;
+    return MinimalProjectionV11Error::InformationDigestInvalid;
   return MinimalProjectionV11Error::None;
 }
 
