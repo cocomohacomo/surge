@@ -9,13 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
-from pathlib import Path
 from typing import Any, Mapping
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = ROOT / "schemas" / "surge-v1.1-projection.schema.json"
+from surge_adapter._paths import schema_path
+
+SCHEMA_PATH = schema_path("surge-v1.1-projection.schema.json")
 
 
 class MinimalProjectionV11Rejected(ValueError):
