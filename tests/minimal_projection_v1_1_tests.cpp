@@ -37,7 +37,7 @@ int main() {
 
   auto non_finite = value;
   non_finite.distance = std::numeric_limits<double>::infinity();
-  assert(validate_minimal_projection_v1_1(non_finite) ==
+  assert(validate_minimal_projection_v11(non_finite) ==
       MinimalProjectionV11Error::DistanceNotFinite);
 
   auto blank = value;
