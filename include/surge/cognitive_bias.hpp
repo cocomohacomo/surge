@@ -35,13 +35,13 @@ struct CognitiveBiasMetric {
 
 struct CognitiveBiasSignals {
   // Values are meaningful only when the corresponding known_mask bit is set.
-  // Default preserves legacy callers that explicitly supply complete signals.
+  // Unobserved axes default to UNKNOWN; callers must set known_mask explicitly.
   double focus_alignment{0.0};
   double interest_activation{0.0};
   double unresolved_question_pressure{0.0};
   double novelty{0.0};
   double recurrence{0.0};
-  std::uint8_t known_mask{AllCognitiveBiasSignalsKnown};
+  std::uint8_t known_mask{0};
 };
 
 struct CognitiveBiasPolicy {
