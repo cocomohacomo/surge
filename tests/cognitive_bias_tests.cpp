@@ -23,6 +23,7 @@ int main() {
   assert(lower_distance.accepted);
   assert(std::abs(lower_distance.association_affinity - 1.0) < 1e-12);
 
+  input.metric.direction = CognitiveBiasMetricDirection::DistanceLowerIsCloser;
   input.distance = 100.0; // Zero association affinity isolates Focus.
   input.signals = {1.0, 0.0, 0.0, 0.0, 0.0};
   input.signals.known_mask = AllCognitiveBiasSignalsKnown;
