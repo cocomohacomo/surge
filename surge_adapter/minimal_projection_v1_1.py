@@ -97,7 +97,6 @@ class MinimalProjectionV11Adapter:
                 raise MinimalProjectionV11Rejected("DISTANCE_MUST_BE_FINITE")
 
         profile = ProjectorMetricProfile(**payload["projector_profile"])
-
         return MinimalProjectionV11(
             schema_version=payload["schema_version"],
             packet_id=payload["packet_id"],
@@ -111,7 +110,8 @@ class MinimalProjectionV11Adapter:
             inventory_revision=payload["inventory_revision"],
             source_sequence=payload.get("source_sequence"),
             information_digest=payload.get("information_digest"),
-        
+        )
+
     def validate_against_inventory(
         self,
         value: Mapping[str, Any],
@@ -119,12 +119,16 @@ class MinimalProjectionV11Adapter:
         current_inventory_revision: str,
         cluster_ids: Collection[str],
     ) -> MinimalProjectionV11:
-        """Validate envelope and resolve its optional target against one inventory snapshot."""
+        """Validate the envelope against one immutable Core inventory snapshot."""
         projection = self.validate(value)
-        if not current_inventory_revision or projection.inventory_revision != current_inventory_revision:
+        if (
+            not current_inventory_revision
+            or projection.inventory_revision != current_inventory_revision
+        ):
             raise MinimalProjectionV11Rejected("STALE_INVENTORY_REVISION")
-        if projection.target_cluster is not None and projection.target_cluster not in cluster_ids:
+        if (
+            projection.target_cluster is not None
+            and projection.target_cluster not in cluster_ids
+        ):
             raise MinimalProjectionV11Rejected("UNKNOWN_TARGET_CLUSTER")
         return projection
-
-)
