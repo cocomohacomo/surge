@@ -54,5 +54,22 @@ int main() {
   other_profile.metric_version = "2";
   assert(!value.projector_profile.comparable_to(other_profile));
   assert(value.projector_profile.comparable_to(value.projector_profile));
+
+  MinimalProjectionInventoryV11 inventory{"inventory-42", {"cluster-dog", "cluster-cat"}};
+  assert(validate_minimal_projection_v11_against_inventory(value, inventory) ==
+      MinimalProjectionV11Error::None);
+  auto stale_inventory = inventory;
+  stale_inventory.revision = "inventory-41";
+  assert(validate_minimal_projection_v11_against_inventory(value, stale_inventory) ==
+      MinimalProjectionV11Error::StaleInventoryRevision);
+  auto unknown_target = value;
+  unknown_target.target_cluster = "cluster-unknown";
+  assert(validate_minimal_projection_v11_against_inventory(unknown_target, inventory) ==
+      MinimalProjectionV11Error::UnknownTargetCluster);
+  auto no_target_inventory = value;
+  no_target_inventory.target_cluster.reset();
+  no_target_inventory.distance.reset();
+  assert(validate_minimal_projection_v11_against_inventory(no_target_inventory, inventory) ==
+      MinimalProjectionV11Error::None);
   return 0;
 }
