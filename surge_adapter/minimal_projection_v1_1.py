@@ -97,6 +97,21 @@ class MinimalProjectionV11Adapter:
                 raise MinimalProjectionV11Rejected("DISTANCE_MUST_BE_FINITE")
 
         profile = ProjectorMetricProfile(**payload["projector_profile"])
+
+        return MinimalProjectionV11(
+            schema_version=payload["schema_version"],
+            packet_id=payload["packet_id"],
+            idempotency_key=payload["idempotency_key"],
+            source_id=payload["source_id"],
+            observed_at=payload["observed_at"],
+            information=information,
+            target_cluster=target,
+            distance=None if distance is None else float(distance),
+            projector_profile=profile,
+            inventory_revision=payload["inventory_revision"],
+            source_sequence=payload.get("source_sequence"),
+            information_digest=payload.get("information_digest"),
+        
     def validate_against_inventory(
         self,
         value: Mapping[str, Any],
@@ -112,17 +127,4 @@ class MinimalProjectionV11Adapter:
             raise MinimalProjectionV11Rejected("UNKNOWN_TARGET_CLUSTER")
         return projection
 
-        return MinimalProjectionV11(
-            schema_version=payload["schema_version"],
-            packet_id=payload["packet_id"],
-            idempotency_key=payload["idempotency_key"],
-            source_id=payload["source_id"],
-            observed_at=payload["observed_at"],
-            information=information,
-            target_cluster=target,
-            distance=None if distance is None else float(distance),
-            projector_profile=profile,
-            inventory_revision=payload["inventory_revision"],
-            source_sequence=payload.get("source_sequence"),
-            information_digest=payload.get("information_digest"),
-        )
+)
