@@ -1,6 +1,8 @@
 import copy
+import json
 import math
 import unittest
+from pathlib import Path
 
 from surge_adapter.minimal_projection_v1_1 import (
     MinimalProjectionV11Adapter,
@@ -31,6 +33,16 @@ class MinimalProjectionV11AdapterTests(unittest.TestCase):
             },
             "inventory_revision": "inv-42",
         }
+
+    def test_shared_v1_1_conformance_fixtures_validate(self):
+        fixture_path = Path(__file__).parent / "conformance" / "SURGE_v1.1_MINIMAL_PROJECTION.json"
+        suite = json.loads(fixture_path.read_text(encoding="utf-8"))
+        self.assertEqual(suite["schema_version"], "1.1.0")
+        for case in suite["cases"]:
+            with self.subTest(case=case["id"]):
+                projection = {key: value for key, value in case.items() if key != "id"}
+                projection["schema_version"] = suite["schema_version"]
+                self.adapter.validate(projection)
 
     def test_target_and_zero_distance_are_preserved(self):
         result = self.adapter.validate(self.base)
