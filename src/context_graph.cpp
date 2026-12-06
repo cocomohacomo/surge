@@ -2136,6 +2136,9 @@ CognitionObservation ContextGraph::observe_cognition() const {
     if (item.second.status == ScopeStatus::Unresolved)
       ++observation.unresolved_scope_count;
   observation.dependency_evaluation_count = state_.dependency_evaluations.size();
+  // This method enumerates the complete committed graph without a traversal budget.
+  // Budgeted/focused observations set completeness according to their own cursor.
+  observation.complete = true;
   return observation;
 }
 
