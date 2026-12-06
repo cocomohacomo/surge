@@ -13,7 +13,7 @@ SURGE v1.1.1 separates minimum external projection from Core-owned cognition. Th
 
 | Capability | v1.1 target | Repository evidence at redesign | Remaining work |
 |---|---|---|---|
-| Minimal projection contract | Information + nearest Cluster + profile-scoped distance | Canonical JSON Schema; Python v1.1 adapter; typed C++ v1.1 DTO with optional target/distance, metric identity, timestamp/digest validation; C++/Python unit tests added | Cross-language shared fixture execution; inventory/target validation in live admission; C/C ABI and Coordinator integration |
+| Minimal projection contract | Information + nearest Cluster + profile-scoped distance | Canonical JSON Schema; Python v1.1 adapter; typed C++ v1.1 DTO with optional target/distance, metric identity, timestamp/digest validation; C++/Python inventory revision and target validation helpers with tests | Cross-language shared fixture execution; inventory/target validation in live Core admission; C/C ABI and Coordinator integration |
 | External Projector boundary | Model/runtime independent | v0.1 minimal adapter exists | Formalize inventory snapshot client and remove Core inference dependencies |
 | Cluster Inventory | Read-only, revisioned, complete/paginated | Revision-tagged candidate recall exists | Bind completeness and revision checks to admission |
 | Cognitive Bias evaluator | Core-owned classification and weight policy | C++ evaluator; UNKNOWN signal mask now defaults to 0; tests require explicit known bits | Derive signals from graph state; persist immutable decision trace; calibration |
@@ -52,6 +52,22 @@ SURGE v1.1.1 separates minimum external projection from Core-owned cognition. Th
 
 No feature in the table is marked implemented solely because the specification or schema exists. Update this map only after checking code, tests and CI for the exact commit.
 
+
+## Latest implementation delta (2026-12-06)
+
+**Branch:** `feat/semantic-gold-corpus-model-gates`  
+**Latest code commit at this checkpoint:** `8ee8627e80e59f08621e1a917d169a239190e4ec`
+
+- Added C++ `MinimalProjectionInventoryV11` snapshot validation. A stale revision and an unknown target are distinct failures; a null target is valid without cluster lookup.
+- Added the equivalent Python `validate_against_inventory` API and tests for current revision, stale revision, unknown target and no-target admission.
+- Fixed Python adapter's missing `pathlib.Path` import.
+- Corrected the Cognitive Bias Focus-isolation test so the Association affinity is actually zero.
+- Fixed a malformed f-string in the CPU Projector benchmark summary step.
+- Fixed full, unbudgeted `ContextGraph::observe_cognition()` to report `complete=true`; added state-version and completeness assertions.
+
+**Verification:** GitHub Actions for this checkpoint were triggered and were pending/queued when inspected. No PASS claim is made until both mandatory workflows complete.
+
+**Still not integrated:** the inventory snapshot helpers are not yet wired into a production Admission Gateway. The C++ v1.1 DTO is still not consumed by the legacy ingress, Core Admission, C ABI or Python native bridge. Graph Observation is now correctly marked complete for the full enumeration path, but the Core Internal Signal Builder and immutable Decision Record are not implemented. Atomic Information + Decision + Membership admission remains outstanding.
 
 ## Latest verified implementation delta
 
