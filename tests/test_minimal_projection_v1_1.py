@@ -81,6 +81,31 @@ class MinimalProjectionV11AdapterTests(unittest.TestCase):
         with self.assertRaises(MinimalProjectionV11Rejected):
             self.adapter.validate(value)
 
+    def test_inventory_revision_and_target_are_checked(self):
+        result = self.adapter.validate_against_inventory(
+            self.base, current_inventory_revision="inv-42",
+            cluster_ids={"cluster-dog", "cluster-cat"})
+        self.assertEqual(result.target_cluster, "cluster-dog")
+
+        with self.assertRaisesRegex(MinimalProjectionV11Rejected, "STALE_INVENTORY_REVISION"):
+            self.adapter.validate_against_inventory(
+                self.base, current_inventory_revision="inv-41",
+                cluster_ids={"cluster-dog"})
+
+        unknown = copy.deepcopy(self.base)
+        unknown["target_cluster"] = "cluster-unknown"
+        with self.assertRaisesRegex(MinimalProjectionV11Rejected, "UNKNOWN_TARGET_CLUSTER"):
+            self.adapter.validate_against_inventory(
+                unknown, current_inventory_revision="inv-42",
+                cluster_ids={"cluster-dog"})
+
+        no_target = copy.deepcopy(self.base)
+        no_target["target_cluster"] = None
+        no_target["distance"] = None
+        result = self.adapter.validate_against_inventory(
+            no_target, current_inventory_revision="inv-42", cluster_ids=set())
+        self.assertIsNone(result.target_cluster)
+
     def test_blank_information_and_invalid_timestamp_are_rejected(self):
         value = copy.deepcopy(self.base)
         value["information"] = "  "
