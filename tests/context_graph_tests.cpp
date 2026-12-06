@@ -393,7 +393,10 @@ int main(){
     CHECK(std::count_if(derived_relations.begin(),derived_relations.end(),
         [](const auto& item){return item.second.kind==RelationKind::DerivedFrom &&
           item.second.from=="new-cognition";})==2);
-    CHECK(graph.observe_cognition().nodes.size()==3);
+    const auto full_observation=graph.observe_cognition();
+    CHECK(full_observation.complete);
+    CHECK(full_observation.state_version==graph.state_version());
+    CHECK(full_observation.nodes.size()==3);
   }
 
   // Spatial focus selects a 3D region; per-cluster depths remain independent.
