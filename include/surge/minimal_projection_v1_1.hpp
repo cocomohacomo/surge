@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
+#include <algorithm>
 #include <regex>
 
 namespace surge {
@@ -65,7 +67,9 @@ enum class MinimalProjectionV11Error {
   DistanceNotFinite,
   MetricProfileInvalid,
   InventoryRevisionMissing,
-  InformationDigestInvalid
+  InformationDigestInvalid,
+  StaleInventoryRevision,
+  UnknownTargetCluster
 };
 
 inline bool minimal_projection_v11_datetime_valid(const std::string& value) {
@@ -127,6 +131,28 @@ inline bool minimal_projection_inventory_is_current(
     const MinimalProjectionV11& value, const std::string& current_revision) {
   return !value.inventory_revision.empty() &&
       value.inventory_revision == current_revision;
+}
+
+// Immutable inventory view captured at the revision named by the envelope.
+// The caller obtains this snapshot from the Core-owned graph/inventory layer.
+struct MinimalProjectionInventoryV11 {
+  std::string revision;
+  std::vector<std::string> cluster_ids;
+
+  bool contains_cluster(const std::string& id) const {
+    return !id.empty() && std::find(cluster_ids.begin(), cluster_ids.end(), id) != cluster_ids.end();
+  }
+};
+
+inline MinimalProjectionV11Error validate_minimal_projection_v11_against_inventory(
+    const MinimalProjectionV11& value, const MinimalProjectionInventoryV11& inventory) {
+  const auto base = validate_minimal_projection_v11(value);
+  if (base != MinimalProjectionV11Error::None) return base;
+  if (inventory.revision.empty() || value.inventory_revision != inventory.revision)
+    return MinimalProjectionV11Error::StaleInventoryRevision;
+  if (value.target_cluster && !inventory.contains_cluster(*value.target_cluster))
+    return MinimalProjectionV11Error::UnknownTargetCluster;
+  return MinimalProjectionV11Error::None;
 }
 
 }  // namespace surge
