@@ -401,3 +401,15 @@ v1.1.1のリファクタ完了は、次の全条件を満たした時点とす�
 - Implementation map: `docs/surge/IMPLEMENTATION_MAP_v1.1.md`
 
 Related documents should be updated only when implementation changes make their current status or API description inaccurate. This plan does not supersede the normative specification.
+
+
+## 6. Execution log
+
+### 2026-12-06 checkpoint
+
+- Phase 0: corrected the Cognitive Bias Focus-isolation test condition; fixed the missing `pathlib.Path` import in the v1.1 Python adapter; corrected the CPU Projector benchmark summary f-string. Full workflow verification is pending for the latest branch head.
+- Phase 1: added a C++ revisioned inventory snapshot contract and distinct stale-revision / unknown-target errors; added equivalent Python inventory validation and C++ / Python tests. This is a validation primitive, not yet connected to the production Admission Gateway or Coordinator. Cross-language execution of the same fixture and C / Python native bridge integration remain open.
+- Phase 2 groundwork: full, unbudgeted `ContextGraph::observe_cognition()` now marks its snapshot complete and has a regression assertion for completeness and state version. Internal graph-derived signal calculation, per-signal provenance and incomplete-observation rejection remain open.
+- No changes have yet completed Phases 3 through 8. In particular, no immutable Decision Record, atomic Core Admission Coordinator, Information node lifecycle, Provisional Singleton, QIF ownership migration or aggregate release gate completion is claimed.
+
+The execution log records code changes only. CI evidence must be recorded against the exact commit SHA after the workflows finish.
