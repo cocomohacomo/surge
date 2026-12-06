@@ -7,6 +7,7 @@ envelope are validated together against the normative v1.1 JSON Schema.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 import json
 import math
 from typing import Any, Mapping
