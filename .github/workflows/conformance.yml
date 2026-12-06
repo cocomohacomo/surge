@@ -332,7 +332,7 @@ jobs:
               out.write("## Japanese CPU projector model smoke benchmark\\n\\n")
               out.write("| Model | GGUF bytes | Valid projections | Correct targets | Mean seconds |\\n|---|---:|---:|---:|---:|\\n")
               for model in report["models"]:
-                  out.write(f"| {model['name']} | {model['file_bytes']} | {model['valid_projection_cases']}/5 | {model['correct_target_cases']}/5} | {model['mean_elapsed_seconds']} |\\n")
+                  out.write(f"| {model['name']} | {model['file_bytes']} | {model['valid_projection_cases']}/5 | {model['correct_target_cases']}/5 | {model['mean_elapsed_seconds']} |\\n")
               out.write("\\nThis is a five-case synthetic smoke test, not a semantic-quality certification or target-device benchmark.\\n")
           PY
           cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
