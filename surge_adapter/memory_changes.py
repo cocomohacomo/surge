@@ -28,6 +28,8 @@ from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
 RULES = "v1"  # part of every stored id; raise it when the rules change
 UPDATE, CONFLICT = "update", "conflict"
+LONGEST_SENTENCE = 300  # longer ones do not state one simple fact, and are slow to read
+LOOK_BACK = 50  # how many earlier facts about one subject are compared with a new one
 COMMIT_GROUPS = 200  # the Core limits how much one transaction may hold
 
 CHANGE = re.compile(
@@ -290,6 +292,8 @@ def read_facts(record: str, day: str, text: str) -> list[Fact]:
     sentences = [s for s in re.split(r"[。!\n]+", text) if s.strip()]
     for place, sentence in enumerate(sentences):
         sentence = sentence.strip()
+        if len(sentence) > LONGEST_SENTENCE:
+            continue
         following = sentences[place + 1] if place + 1 < len(sentences) else ""
         if PROPOSAL.search(sentence) or re.search(r"見送|断った|やめることに|しないこと", following):
             mode = "proposal"
@@ -351,7 +355,7 @@ def read_facts(record: str, day: str, text: str) -> list[Fact]:
                 add("frequency", match[0][:2], (match[0][:2],), topic, exclusive)
 
         for positive, negative in STATES:
-            match = re.search(rf"([^、。はがを]*?)(は|が|を)?({negative}|{positive})(?=$|、|です|だ(?!っ)|に(?:変|な|す|し|切)|とな|との)", sentence)
+            match = re.search(rf"(?:^|(?<=[、。はがを]))([^、。はがを]*?)(は|が|を)?({negative}|{positive})(?=$|、|です|だ(?!っ)|に(?:変|な|す|し|切)|とな|との)", sentence)
             if match and (match[1] or match[2]):
                 topic = _subject([t for t in topics if t.marker == "は"], match.start(), match.end(), None)
                 # "駐車場は予約が必要" and "駐車場の予約は必要" say the same.
@@ -450,8 +454,8 @@ def _about_same(old: Fact, new: Fact) -> bool:
     if not named or not all(_mentions(old.text, q) for q in new.qualifiers):
         return False
     (old_names, old_words), (new_names, new_words) = _surroundings(old), _surroundings(new)
-    if old_names and new_names and not old_names & new_names:
-        return False
+    if not (old_names <= new_names or new_names <= old_names):
+        return False  # "案件1" and "案件2", even when both also mention "社員3"
     if not old.qualifiers and not new.qualifiers and _known(old.head) and not old_names & new_names:
         # "責任者は佐藤さん" does not say whose; each note naming something else means two things.
         return not (old_words - new_words and new_words - old_words)
@@ -501,63 +505,156 @@ class Change:
                 f"「{self.new.value}」（{self.new.day}）が食い違っています。どちらが正しいか分かりません。")
 
 
+def _order(fact: Fact) -> tuple:
+    # On one day the order is unknown, unless one of the two speaks of a change.
+    return fact.day, fact.mode == "change", fact.record, fact.number
+
+
+class _Earlier:
+    """Facts seen so far, found by what they are about, so that a new fact meets only likely partners."""
+
+    def __init__(self) -> None:
+        self._subjects: dict[tuple, list[Fact]] = defaultdict(list)     # (kind, head, qualifiers)
+        self._qualified: dict[str, dict[tuple, None]] = defaultdict(dict)  # a qualifier -> its subjects
+        self._unqualified: dict[tuple, dict[str, list[Fact]]] = defaultdict(lambda: defaultdict(list))
+        self._kinds: dict[str, None] = {}
+        self._longest = 0
+
+    def add(self, fact: Fact) -> None:
+        self._kinds[fact.kind] = None
+        subject = (fact.kind, fact.head, fact.qualifiers)
+        for qualifier in fact.qualifiers:
+            self._qualified[qualifier][subject] = None
+            self._longest = max(self._longest, len(qualifier))
+        if fact.qualifiers:
+            self._subjects[subject].append(fact)
+            return
+        # Without qualifiers, the names and character pairs of the note tell whose fact it may be.
+        names = _surroundings(fact)[0]
+        self._subjects[(*subject, frozenset(names))].append(fact)
+        pairs = self._unqualified[fact.kind, fact.head]
+        for pair in {fact.text[n:n + 2] for n in range(len(fact.text) - 1)}:
+            pairs[pair].append(fact)
+        for name in names:
+            self._qualified["\0" + name][(*subject, frozenset(names))] = None
+
+    def partners(self, fact: Fact, mentioned: list[str]) -> list[list[Fact]]:
+        """Lists of earlier facts, oldest first; each list is about one subject."""
+        kinds = [k for k in self._kinds if k != "cancel"] if fact.kind == "cancel" else [fact.kind]
+        subjects: dict[tuple, None] = {}
+        for qualifier in mentioned:
+            for subject in self._qualified[qualifier]:
+                if subject[0] in kinds and (subject[1] == fact.head or fact.previous) and subject[2] <= set(mentioned):
+                    subjects[subject] = None
+        lists = []
+        for kind in kinds:
+            if fact.qualifiers:
+                pairs = self._unqualified.get((kind, fact.head), {})
+                keys = [q[n:n + 2] for q in fact.qualifiers for n in range(len(q) - 1)]
+                if keys:
+                    lists.append(min((pairs.get(key, []) for key in keys), key=len))
+                continue
+            names = _surroundings(fact)[0]
+            subjects[kind, fact.head, frozenset(), frozenset()] = None
+            for name in names:
+                for subject in self._qualified.get("\0" + name, ()):
+                    if subject[:2] == (kind, fact.head) and (subject[3] <= names or names <= subject[3]):
+                        subjects[subject] = None
+            if not names:  # a note that names nothing may be about any of them
+                lists.append(self._unqualified.get((kind, fact.head), {}).get(fact.head[:2], []))
+        return lists + [self._subjects[s] for s in subjects if s in self._subjects]
+
+    def mentioned(self, text: str) -> list[str]:
+        """Known qualifiers that occur in a note."""
+        parts = {text[n:n + size] for n in range(len(text)) for size in range(1, min(self._longest, 40, len(text) - n) + 1)}
+        return sorted(q for q in parts if q in self._qualified and _mentions(text, q))
+
+
+def _settles(old: Fact, new: Fact) -> bool:
+    """Whatever came before `old` was already compared with it, so `new` need not look further back."""
+    if (old.kind, old.head, old.qualifiers) != (new.kind, new.head, new.qualifiers):
+        return False
+    return bool(old.qualifiers) or _surroundings(old) == _surroundings(new)
+
+
 class ChangeLog:
-    """Changes and conflicts among notes, whatever order they are added in."""
+    """Changes and conflicts among notes, whatever order they are added in.
+
+    A value is linked to the ones it directly follows, not to its whole past, so
+    the work and the result grow with the number of notes, not with its square.
+    """
 
     def __init__(self) -> None:
         self.facts: dict[str, list[Fact]] = {}
-        self.changes: list[Change] = []
-        self._by_ending: dict[str, list[Fact]] = defaultdict(list)
-        self._newer: dict[Fact, list[Fact]] = defaultdict(list)
+        self._links: list[Change] | None = None
+        self._latest: dict[Fact, Fact] = {}
+        self._replaced: dict[Fact, list[Fact]] = {}
+        self._disputes: dict[str, list[Change]] = {}
 
-    def add(self, record: str, day: str, text: str) -> list[Change]:
-        if record in self.facts:
-            return []
-        self.facts[record], found = read_facts(record, day, text), []
-        for fact in self.facts[record]:
-            endings = {term[-2:] for term in (fact.head, *fact.qualifiers)}
-            for other in dict.fromkeys(f for ending in endings for f in self._by_ending[ending]):
-                # On one day the order is unknown, unless one of the two speaks of a change.
-                first = (other.day, other.mode == "change", other.record) <= (fact.day, fact.mode == "change", fact.record)
-                old, new = (other, fact) if first else (fact, other)
-                kind = compare(old, new)
-                if kind:
-                    found.append(Change(kind, old, new))
-                    if kind == UPDATE:
-                        self._newer[old].append(new)
-            for ending in endings:
-                self._by_ending[ending].append(fact)
-        self.changes += found
-        return found
+    def add(self, record: str, day: str, text: str) -> None:
+        if record not in self.facts:
+            self.facts[record] = read_facts(record, day, text)
+            if self.facts[record]:
+                self._links = None
+
+    @property
+    def changes(self) -> list[Change]:
+        if self._links is None:
+            self._link()
+        return self._links or []
+
+    def _link(self) -> None:
+        links, earlier, newer = [], _Earlier(), defaultdict(list)
+        facts = sorted((f for found in self.facts.values() for f in found if f.mode != "proposal"), key=_order)
+        text, mentioned = None, []
+        for new in facts:
+            if new.text != text:
+                text, mentioned = new.text, earlier.mentioned(new.text)
+            seen, settled = set(), False
+            for candidates in earlier.partners(new, mentioned):
+                for old in candidates[:-LOOK_BACK - 1:-1]:
+                    if old.id in seen or settled and _settles(old, new):
+                        continue
+                    seen.add(old.id)
+                    kind = compare(old, new)
+                    if kind:
+                        links.append(Change(kind, old, new))
+                        if kind == UPDATE:
+                            newer[old].append(new)
+                    agrees = old.kind == new.kind and _same(old.kind, old.key, new.key)
+                    if (kind or agrees) and _settles(old, new) and (new.mode == "plain" or old.mode == "change"):
+                        settled = True
+            earlier.add(new)
+        self._links, self._latest, self._replaced, self._disputes = links, {}, defaultdict(list), defaultdict(list)
+        for fact in reversed(facts):  # newest first: what replaced a fact is already resolved
+            if fact in newer:
+                following = max(newer[fact], key=_order)
+                self._latest[fact] = self._latest.get(following, following)
+        for fact in facts:
+            if fact in self._latest:
+                self._replaced[self._latest[fact]].append(fact)
+        for change in self.open_conflicts():
+            self._disputes[change.old.record].append(change)
+            self._disputes[change.new.record].append(change)
 
     def replaced_by(self, fact: Fact) -> Fact | None:
         """The fact that holds now, when `fact` no longer does."""
-        latest = fact
-        while self._newer.get(latest):
-            latest = max(self._newer[latest], key=lambda f: (f.day, f.mode == "change", f.record))
-        return None if latest is fact else latest
+        return self._latest.get(fact) if self.changes else None
 
     def open_conflicts(self) -> list[Change]:
         """Conflicts that no later note has settled."""
-        return [c for c in self.changes if c.kind == CONFLICT and not self._newer.get(c.old) and not self._newer.get(c.new)]
+        return [c for c in self.changes if c.kind == CONFLICT and c.old not in self._latest and c.new not in self._latest]
 
     def about(self, record: str) -> list[Change]:
         """What a reader of this note must know: values since replaced, and open conflicts."""
-        result = []
-        for fact in self.facts.get(record, []):
-            latest = self.replaced_by(fact)
-            if latest:
-                result.append(Change(UPDATE, fact, latest))
-        return result + [c for c in self.open_conflicts() if record in (c.old.record, c.new.record)]
+        replaced = [(fact, self.replaced_by(fact)) for fact in self.facts.get(record, [])]
+        return [Change(UPDATE, fact, latest) for fact, latest in replaced if latest] + self._disputes.get(record, [])
 
     def earlier(self, record: str) -> list[tuple[Fact, list[Fact]]]:
         """This note's values that still hold, each with the values it replaced, oldest first."""
-        result = []
-        for fact in self.facts.get(record, []):
-            replaced = {c.old for c in self.changes if c.kind == UPDATE and self.replaced_by(c.old) == fact}
-            if replaced and not self._newer.get(fact):
-                result.append((fact, sorted(replaced, key=lambda f: (f.day, f.id))))
-        return result
+        if not self.changes:
+            return []
+        return [(fact, self._replaced[fact]) for fact in self.facts.get(record, []) if fact in self._replaced]
 
     def is_proposal(self, record: str) -> bool:
         """The note only talks about an undecided or dropped plan."""

@@ -260,7 +260,7 @@ class LongTermMemory:
                     listed.add(other.record)
                     waiting.append({"id": other.record, **self.records[other.record]})
             for fact, earlier in self.changes.earlier(note["id"]):
-                values = "、".join(f"「{old.value}」（{old.day}）" for old in earlier)
+                values = "、".join(f"「{old.value}」（{old.day}）" for old in (earlier if len(earlier) < 5 else earlier[:1] + earlier[-3:]))
                 remarks.append(f"「{fact.value}」の前は{values}")
             if self.changes.is_proposal(note["id"]):
                 remarks.append("決定ではない")

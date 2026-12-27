@@ -6,7 +6,9 @@ import pathlib
 import random
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
@@ -14,7 +16,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from evaluate_memory_changes import evaluate, load, related_notes  # noqa: E402
 from surge_adapter.context_retrieval import ContextRetriever  # noqa: E402
 from surge_adapter.long_term_memory import LongTermMemory  # noqa: E402
-from surge_adapter.memory_changes import CONFLICT, UPDATE, ChangeLog, save_changes  # noqa: E402
+from surge_adapter.memory_changes import CONFLICT, UPDATE, ChangeLog, compare, save_changes  # noqa: E402
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -70,6 +72,21 @@ class ChangeLogTest(unittest.TestCase):
         notes = [{"date": "2026-01-05", "text": t} for t in ("朝会は9時から。", "朝会を9時半に変更した。")]
         for order in (notes, notes[::-1]):
             self.assertEqual(summary(log_of(*order)), [(UPDATE, "9時", "9時半")])
+
+    def test_work_grows_with_the_number_of_notes(self):
+        forms = ("営業会議は{d}日。", "営業会議を{d}日に変更した。", "案件{i}番の担当は社員{i}さんで、期限は3月{d}日です。",
+                 "品川支店の点検の打ち合わせは3月{d}日の{h}時から。", "「案{i}」を開始。責任者は社員{i}さん。")
+        for form in forms:
+            log = log_of(*({"date": f"2026-01-{i % 28 + 1:02d}", "text": form.format(i=i, d=i % 27 + 1, h=i % 9 + 9)}
+                           for i in range(1000)))
+            with mock.patch("surge_adapter.memory_changes.compare", side_effect=compare) as calls:
+                self.assertLess(len(log.changes), 5000, form)
+            self.assertLess(calls.call_count, 200_000, form)
+
+    def test_long_text_without_punctuation_is_quick(self):
+        started = time.process_time()
+        log_of({"date": "2026-01-05", "text": "abcdefg" * 3000}, {"date": "2026-01-05", "text": "変更は必要" * 3000})
+        self.assertLess(time.process_time() - started, 5)
 
     def test_odd_input_is_read_without_error(self):
         for text in ("", "。", "は", "13月45日に変更", "25時61分から", "円に変更", "2026年2月30日に延期", "「」の「", "→" * 50, "はがを" * 200):
@@ -150,6 +167,11 @@ class ChangeFixtureTest(unittest.TestCase):
         result = evaluate(load())
         self.assertEqual(result["false_alarms"], [])
         self.assertLessEqual(len(result["missed"]), 9)
+
+    def test_projects_that_share_people_are_not_mixed_up(self):
+        log = log_of(*({"date": "2026-01-05", "text": f"案件{i}番の担当は社員{i % 7}さんで、期限は3月{i % 28 + 1}日です。"}
+                       for i in range(300)))
+        self.assertEqual(log.changes, [])
 
     def test_many_customers_are_never_mixed_up(self):
         rng, log = random.Random(0), ChangeLog()
