@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import pathlib
+import subprocess
 import sys
 import tempfile
 import threading
@@ -13,7 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from evaluate_memory_answers import is_correct, load  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    EmbeddingIndex, LongTermMemory, answer)
+    EmbeddingIndex, LongTermMemory, answer, open_store)
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -62,6 +63,19 @@ class LongTermMemoryTest(unittest.TestCase):
             self.assertEqual(LongTermMemory(core).add_records(notes), 5001)
         with SemanticCoreBridge(self.store) as core:
             self.assertEqual(len(LongTermMemory(core).records), 5001)
+
+    def test_simultaneous_adds_are_all_kept(self):
+        commands = [subprocess.Popen(
+            [sys.executable, "-m", "surge_adapter.memory_cli", "--store", str(self.store), "add", f"メモ{n}"],
+            cwd=ROOT, stdout=subprocess.DEVNULL) for n in range(8)]
+        self.assertEqual([c.wait(timeout=60) for c in commands], [0] * 8)
+        with open_store(self.store) as core:
+            self.assertEqual(len(LongTermMemory(core).records), 8)
+
+    def test_store_in_use_is_reported_after_waiting(self):
+        with SemanticCoreBridge(self.store):
+            with self.assertRaisesRegex(TimeoutError, "使用中"):
+                open_store(self.store, wait=0.1)
 
     def test_invalid_notes_store_nothing(self):
         with SemanticCoreBridge(self.store) as core:
