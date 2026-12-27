@@ -1,5 +1,5 @@
 #include "surge/core_admission.hpp"
-#include <cassert>
+#include "test_support.hpp"
 #include <cmath>
 #include <string>
 
@@ -28,11 +28,11 @@ int main() {
   surge::CognitionObservation state;
   TestSignalProvider provider;
   const auto decision = surge::CoreAdmissionEngine::evaluate(projection, state, provider);
-  assert(decision.evaluated && decision.accepted);
-  assert(!decision.defer_to_unresolved);
-  assert(decision.classification == surge::CognitiveBiasClass::Novelty);
-  assert(std::abs(decision.membership_weight - 0.7) < 1e-12);
-  assert(decision.signal_state_digest == "graph-state-digest");
+  CHECK(decision.evaluated && decision.accepted);
+  CHECK(!decision.defer_to_unresolved);
+  CHECK(decision.classification == surge::CognitiveBiasClass::Novelty);
+  CHECK(std::abs(decision.membership_weight - 0.7) < 1e-12);
+  CHECK(decision.signal_state_digest == "graph-state-digest");
 
   // A provider that reports no observed axes causes safe unresolved deferral.
   class UnknownProvider final : public surge::CoreAdmissionSignalProvider {
@@ -47,8 +47,8 @@ int main() {
     }
   } unknown;
   const auto unresolved = surge::CoreAdmissionEngine::evaluate(projection, state, unknown);
-  assert(unresolved.evaluated && unresolved.accepted && unresolved.defer_to_unresolved);
-  assert(unresolved.classification == surge::CognitiveBiasClass::Unresolved);
-  assert(unresolved.membership_weight == 0.0);
+  CHECK(unresolved.evaluated && unresolved.accepted && unresolved.defer_to_unresolved);
+  CHECK(unresolved.classification == surge::CognitiveBiasClass::Unresolved);
+  CHECK(unresolved.membership_weight == 0.0);
   return 0;
 }
