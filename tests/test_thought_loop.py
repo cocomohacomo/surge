@@ -125,6 +125,15 @@ class ThoughtLoopTests(unittest.TestCase):
             self.assertTrue(FORMS[form].fullmatch(good))
             self.assertFalse(FORMS[form].fullmatch(bad))
 
+    def test_a_found_record_leads_to_others_worded_like_it(self):
+        noise = [{"date": f"2026-04-{d:02d}", "text": f"「倉庫」の締め切りを{d}回目の会議でも聞かれた。"} for d in range(1, 16)]
+        dues = [{"date": "2026-02-02", "text": "「倉庫」の納期を8月2日に決定。締め切りは結局いつかという話。"},
+                {"date": "2026-06-01", "text": "「倉庫」の納期を9月1日に決定。"}]
+        _, memory = self.open(noise + dues)
+        model = ScriptedModel(cues={"8月2日に": "8月2日", "9月1日に": "9月1日"})
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の締め切りは結局いつ?")["answer"], "9月1日")
+        self.assertLessEqual(len(model.seen(READ)), 12)
+
     def test_records_naming_someone_else_are_not_read(self):
         _, memory = self.open()
         model = ScriptedModel(about="鈴木さん", cues=PHONE)

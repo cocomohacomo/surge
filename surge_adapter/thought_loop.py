@@ -100,7 +100,7 @@ KIND = Prompt(
 
 READ = Prompt(
     "メモ1件に、質問の答えになる言葉が書かれているかを調べます。"
-    "書かれていれば、その言葉だけをメモのまま短く書き写します。書かれていなければ「なし」と書きます。"
+    "書かれていれば、その言葉だけをメモのまま短く書き写します。質問と言い方が違っても、意味が同じなら書き写します。書かれていなければ「なし」と書きます。"
     "別の人や別の件の話、案だけで決まらなかった話は「なし」です。値が変わったときは、変わった後の値だけを書きます。",
     (("質問: 合唱部の今の部長は誰ですか?\nメモ: 合唱部の部長が上野さんに代わった。", {"answer": "上野さん"}),
      ("質問: 合唱部の今の部長は誰ですか?\nメモ: 合唱部の楽譜を石田さんが整理した。", {"answer": NONE}),
@@ -109,6 +109,8 @@ READ = Prompt(
      ("質問: 石田さんの本の購入費は全部でいくらですか?\nメモ: 石田さんが本を購入。代金は2,400円。",
       {"answer": "2,400円"}),
      ("質問: 部費は今いくらですか?\nメモ: 部費が500円から600円に上がった。", {"answer": "600円"}),
+     ("質問: 楽器を直してくれたのはどこの店ですか?\nメモ: 楽器の修理先は北町楽器。係は石田さん。",
+      {"answer": "北町楽器"}),
      ("質問: 図書室の本はどの店から買いましたか?\nメモ: 図書室の本が南町書店から届いた。係は青木さん。",
       {"answer": "南町書店"})),
     shape(answer=40), 60)
@@ -275,7 +277,8 @@ class ThoughtLoop:
         ranked = named or ranked  # records that name the subject, if any do
         single, counting = step["pick"] in (LATEST, FIRST), step["pick"] == COUNT
         findings, misses = [], 0
-        for key in ranked[:self.max_records if single else self.max_listed]:
+        for _ in range(min(len(ranked), self.max_records if single else self.max_listed)):
+            key = ranked.pop(0)
             text = self.memory.records[key]["text"]
             value = self.model.complete(
                 HAPPENED if counting else READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
@@ -287,12 +290,21 @@ class ThoughtLoop:
             if (value and value != NONE and fits and normalize(value) in normalize(text)
                     and normalize(value) != normalize(step["about"])):
                 findings.append({"record": key, "value": one_side(step["pick"], value) if single else value})
+                if len(findings) == 1:
+                    ranked = self._alike(text, ranked)
                 misses = 0
             else:
                 misses += 1
                 if not single and misses >= self.patience:
                     break
         return findings
+
+    def _alike(self, text: str, ranked: list[str]) -> list[str]:
+        """Take turns between the ranking for the question and the one for the record that answered
+        it: other records on the matter share its words, which need not be the question's."""
+        left = set(ranked)
+        alike = [k for k in self.memory.search(text) if k in left]
+        return list(dict.fromkeys([k for pair in zip(alike, ranked) for k in pair] + ranked))
 
     def _answer(self, question: str, step: dict[str, Any], value: str | None) -> dict[str, Any]:
         """Return the settled value as is; only open-ended lists need the model to word them."""
