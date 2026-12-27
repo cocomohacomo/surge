@@ -1,0 +1,1755 @@
+{
+ "model": "qwen3.5-2b",
+ "method": "search",
+ "split": "test",
+ "seeds": [
+  1,
+  2
+ ],
+ "context": 4096,
+ "window": 3600,
+ "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+ "peak_rss_mib": 1844,
+ "rows": [
+  {
+   "id": "test-1-000",
+   "kind": "none",
+   "question": "藤井さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.87,
+   "calls": 1,
+   "prompt_tokens": 3170,
+   "evaluated_tokens": 3170,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-001",
+   "kind": "none",
+   "question": "岡本さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.29,
+   "calls": 1,
+   "prompt_tokens": 3032,
+   "evaluated_tokens": 3032,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-002",
+   "kind": "none",
+   "question": "長谷川さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.43,
+   "calls": 1,
+   "prompt_tokens": 3076,
+   "evaluated_tokens": 3076,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-003",
+   "kind": "sum",
+   "question": "橋本さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "64600"
+   ],
+   "found": true,
+   "answer": "174000",
+   "correct": false,
+   "seconds": 5.53,
+   "calls": 1,
+   "prompt_tokens": 3114,
+   "evaluated_tokens": 3114,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"174000\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-004",
+   "kind": "sum",
+   "question": "森田さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "58300"
+   ],
+   "found": true,
+   "answer": "12200000円",
+   "correct": false,
+   "seconds": 5.58,
+   "calls": 1,
+   "prompt_tokens": 3142,
+   "evaluated_tokens": 3142,
+   "generated_tokens": 15,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"12200000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-005",
+   "kind": "sum",
+   "question": "藤井さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "54400"
+   ],
+   "found": true,
+   "answer": "122000円",
+   "correct": false,
+   "seconds": 5.56,
+   "calls": 1,
+   "prompt_tokens": 3159,
+   "evaluated_tokens": 3159,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"122000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-006",
+   "kind": "sum",
+   "question": "斎藤さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "13800"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.48,
+   "calls": 1,
+   "prompt_tokens": 3153,
+   "evaluated_tokens": 3153,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-007",
+   "kind": "sum",
+   "question": "石川さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "101100"
+   ],
+   "found": true,
+   "answer": "1220000円",
+   "correct": false,
+   "seconds": 5.56,
+   "calls": 1,
+   "prompt_tokens": 3144,
+   "evaluated_tokens": 3144,
+   "generated_tokens": 14,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"1220000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-008",
+   "kind": "sum",
+   "question": "清水さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "102100"
+   ],
+   "found": true,
+   "answer": "112000",
+   "correct": false,
+   "seconds": 5.56,
+   "calls": 1,
+   "prompt_tokens": 3161,
+   "evaluated_tokens": 3161,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"112000\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-009",
+   "kind": "current",
+   "question": "いまの「配送ルート最適化」の予算額を教えてください。",
+   "accept": [
+    "500万円"
+   ],
+   "found": true,
+   "answer": "500万円",
+   "correct": true,
+   "seconds": 5.21,
+   "calls": 1,
+   "prompt_tokens": 2925,
+   "evaluated_tokens": 2925,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"500万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-010",
+   "kind": "lookup",
+   "question": "「配送ルート最適化」の発注元はどこでしたっけ?",
+   "accept": [
+    "立花ホテル"
+   ],
+   "found": true,
+   "answer": "立花ホテル",
+   "correct": true,
+   "seconds": 5.1,
+   "calls": 1,
+   "prompt_tokens": 2867,
+   "evaluated_tokens": 2867,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"立花ホテル\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-011",
+   "kind": "history",
+   "question": "「配送ルート最適化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "9月13日"
+   ],
+   "found": true,
+   "answer": "9月13日",
+   "correct": true,
+   "seconds": 5.26,
+   "calls": 1,
+   "prompt_tokens": 2931,
+   "evaluated_tokens": 2931,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"9月13日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-012",
+   "kind": "count",
+   "question": "これまでに「配送ルート最適化」で不具合は何回起きましたか?",
+   "accept": [
+    "4"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.85,
+   "calls": 1,
+   "prompt_tokens": 2758,
+   "evaluated_tokens": 2758,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-013",
+   "kind": "hop",
+   "question": "「配送ルート最適化」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "新潟"
+   ],
+   "found": true,
+   "answer": "金沢オフィス",
+   "correct": false,
+   "seconds": 5.2,
+   "calls": 1,
+   "prompt_tokens": 2935,
+   "evaluated_tokens": 2935,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"金沢オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-014",
+   "kind": "current",
+   "question": "いまの「会員基盤再構築」の予算額を教えてください。",
+   "accept": [
+    "1500万円"
+   ],
+   "found": true,
+   "answer": "1500万円",
+   "correct": true,
+   "seconds": 5.21,
+   "calls": 1,
+   "prompt_tokens": 2965,
+   "evaluated_tokens": 2965,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"1500万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-015",
+   "kind": "lookup",
+   "question": "「会員基盤再構築」の発注元はどこでしたっけ?",
+   "accept": [
+    "朝霧書店"
+   ],
+   "found": true,
+   "answer": "朝霧書店",
+   "correct": true,
+   "seconds": 5.08,
+   "calls": 1,
+   "prompt_tokens": 2872,
+   "evaluated_tokens": 2872,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"朝霧書店\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-016",
+   "kind": "history",
+   "question": "「会員基盤再構築」は当初いつ納める予定でしたか?",
+   "accept": [
+    "8月21日"
+   ],
+   "found": true,
+   "answer": "8月21日",
+   "correct": true,
+   "seconds": 5.39,
+   "calls": 1,
+   "prompt_tokens": 3020,
+   "evaluated_tokens": 3020,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"8月21日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-017",
+   "kind": "count",
+   "question": "これまでに「会員基盤再構築」で不具合は何回起きましたか?",
+   "accept": [
+    "6"
+   ],
+   "found": true,
+   "answer": "14",
+   "correct": false,
+   "seconds": 5.04,
+   "calls": 1,
+   "prompt_tokens": 2788,
+   "evaluated_tokens": 2788,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"14\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-018",
+   "kind": "hop",
+   "question": "「会員基盤再構築」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "3038"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.29,
+   "calls": 1,
+   "prompt_tokens": 3030,
+   "evaluated_tokens": 3030,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-019",
+   "kind": "current",
+   "question": "いまの「図面検索サービス」の予算額を教えてください。",
+   "accept": [
+    "300万円"
+   ],
+   "found": true,
+   "answer": "300万円",
+   "correct": true,
+   "seconds": 5.33,
+   "calls": 1,
+   "prompt_tokens": 2975,
+   "evaluated_tokens": 2975,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"300万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-020",
+   "kind": "lookup",
+   "question": "「図面検索サービス」の発注元はどこでしたっけ?",
+   "accept": [
+    "富岳保険"
+   ],
+   "found": true,
+   "answer": "富岳保険",
+   "correct": true,
+   "seconds": 5.08,
+   "calls": 1,
+   "prompt_tokens": 2845,
+   "evaluated_tokens": 2845,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"富岳保険\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-021",
+   "kind": "history",
+   "question": "「図面検索サービス」は当初いつ納める予定でしたか?",
+   "accept": [
+    "9月20日"
+   ],
+   "found": true,
+   "answer": "9月20日",
+   "correct": true,
+   "seconds": 5.37,
+   "calls": 1,
+   "prompt_tokens": 3016,
+   "evaluated_tokens": 3016,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"9月20日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-022",
+   "kind": "count",
+   "question": "これまでに「図面検索サービス」で不具合は何回起きましたか?",
+   "accept": [
+    "6"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.84,
+   "calls": 1,
+   "prompt_tokens": 2779,
+   "evaluated_tokens": 2779,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-023",
+   "kind": "hop",
+   "question": "「図面検索サービス」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "京都"
+   ],
+   "found": true,
+   "answer": "金沢オフィス",
+   "correct": false,
+   "seconds": 4.42,
+   "calls": 1,
+   "prompt_tokens": 2481,
+   "evaluated_tokens": 2481,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"金沢オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-024",
+   "kind": "lookup",
+   "question": "「経費精算クラウド化」の発注元はどこでしたっけ?",
+   "accept": [
+    "若葉学園"
+   ],
+   "found": true,
+   "answer": "若葉学園",
+   "correct": true,
+   "seconds": 5.06,
+   "calls": 1,
+   "prompt_tokens": 2897,
+   "evaluated_tokens": 2897,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"若葉学園\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-025",
+   "kind": "history",
+   "question": "「経費精算クラウド化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "8月14日"
+   ],
+   "found": true,
+   "answer": "8月14日",
+   "correct": true,
+   "seconds": 5.34,
+   "calls": 1,
+   "prompt_tokens": 2993,
+   "evaluated_tokens": 2993,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"8月14日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-026",
+   "kind": "count",
+   "question": "これまでに「経費精算クラウド化」で不具合は何回起きましたか?",
+   "accept": [
+    "5"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.97,
+   "calls": 1,
+   "prompt_tokens": 2782,
+   "evaluated_tokens": 2782,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-027",
+   "kind": "hop",
+   "question": "「経費精算クラウド化」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "3038"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.25,
+   "calls": 1,
+   "prompt_tokens": 2996,
+   "evaluated_tokens": 2996,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-028",
+   "kind": "current",
+   "question": "「経費精算クラウド化」の納期、最新だといつになっていますか?",
+   "accept": [
+    "9月8日"
+   ],
+   "found": true,
+   "answer": "9月8日",
+   "correct": true,
+   "seconds": 5.18,
+   "calls": 1,
+   "prompt_tokens": 2918,
+   "evaluated_tokens": 2918,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"9月8日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-029",
+   "kind": "lookup",
+   "question": "「予約サイト統合」の発注元はどこでしたっけ?",
+   "accept": [
+    "三崎工業"
+   ],
+   "found": true,
+   "answer": "朝霧書店",
+   "correct": false,
+   "seconds": 5.08,
+   "calls": 1,
+   "prompt_tokens": 2883,
+   "evaluated_tokens": 2883,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"朝霧書店\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-030",
+   "kind": "history",
+   "question": "「予約サイト統合」は当初いつ納める予定でしたか?",
+   "accept": [
+    "10月3日"
+   ],
+   "found": true,
+   "answer": "10月3日",
+   "correct": true,
+   "seconds": 5.34,
+   "calls": 1,
+   "prompt_tokens": 2988,
+   "evaluated_tokens": 2988,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10月3日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-031",
+   "kind": "count",
+   "question": "これまでに「予約サイト統合」で不具合は何回起きましたか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.83,
+   "calls": 1,
+   "prompt_tokens": 2764,
+   "evaluated_tokens": 2764,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-032",
+   "kind": "hop",
+   "question": "「予約サイト統合」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "神戸"
+   ],
+   "found": true,
+   "answer": "金沢オフィス",
+   "correct": false,
+   "seconds": 4.85,
+   "calls": 1,
+   "prompt_tokens": 2727,
+   "evaluated_tokens": 2727,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"金沢オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-033",
+   "kind": "current",
+   "question": "「予約サイト統合」の納期、最新だといつになっていますか?",
+   "accept": [
+    "10月18日"
+   ],
+   "found": true,
+   "answer": "10月18日",
+   "correct": true,
+   "seconds": 5.1,
+   "calls": 1,
+   "prompt_tokens": 2897,
+   "evaluated_tokens": 2897,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10月18日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-034",
+   "kind": "none",
+   "question": "「検査工程デジタル化」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 8.3,
+   "calls": 1,
+   "prompt_tokens": 2910,
+   "evaluated_tokens": 2910,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-035",
+   "kind": "lookup",
+   "question": "「検査工程デジタル化」の発注元はどこでしたっけ?",
+   "accept": [
+    "常盤精機"
+   ],
+   "found": true,
+   "answer": "常盤精機",
+   "correct": true,
+   "seconds": 5.01,
+   "calls": 1,
+   "prompt_tokens": 2880,
+   "evaluated_tokens": 2880,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"常盤精機\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-036",
+   "kind": "history",
+   "question": "「検査工程デジタル化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "12月25日"
+   ],
+   "found": true,
+   "answer": "12月25日",
+   "correct": true,
+   "seconds": 5.22,
+   "calls": 1,
+   "prompt_tokens": 2936,
+   "evaluated_tokens": 2936,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"12月25日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-037",
+   "kind": "count",
+   "question": "これまでに「検査工程デジタル化」で不具合は何回起きましたか?",
+   "accept": [
+    "4"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.84,
+   "calls": 1,
+   "prompt_tokens": 2760,
+   "evaluated_tokens": 2760,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-038",
+   "kind": "hop",
+   "question": "「検査工程デジタル化」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "8880"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.13,
+   "calls": 1,
+   "prompt_tokens": 2970,
+   "evaluated_tokens": 2970,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-039",
+   "kind": "current",
+   "question": "「検査工程デジタル化」の納期、最新だといつになっていますか?",
+   "accept": [
+    "10月24日"
+   ],
+   "found": true,
+   "answer": "10月24日",
+   "correct": true,
+   "seconds": 5.12,
+   "calls": 1,
+   "prompt_tokens": 2886,
+   "evaluated_tokens": 2886,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10月24日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-040",
+   "kind": "none",
+   "question": "「社内ヘルプデスク刷新」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": true,
+   "answer": "1400万円",
+   "correct": false,
+   "seconds": 4.0,
+   "calls": 1,
+   "prompt_tokens": 2146,
+   "evaluated_tokens": 2146,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"1400万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-1-041",
+   "kind": "none",
+   "question": "「売場分析ダッシュボード」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.13,
+   "calls": 1,
+   "prompt_tokens": 2945,
+   "evaluated_tokens": 2945,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-000",
+   "kind": "none",
+   "question": "藤井さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.64,
+   "calls": 1,
+   "prompt_tokens": 3168,
+   "evaluated_tokens": 3168,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-001",
+   "kind": "none",
+   "question": "岡本さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.46,
+   "calls": 1,
+   "prompt_tokens": 3079,
+   "evaluated_tokens": 3079,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-002",
+   "kind": "none",
+   "question": "長谷川さんの内線を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.44,
+   "calls": 1,
+   "prompt_tokens": 3064,
+   "evaluated_tokens": 3064,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-003",
+   "kind": "sum",
+   "question": "長谷川さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "140300"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.6,
+   "calls": 1,
+   "prompt_tokens": 3156,
+   "evaluated_tokens": 3156,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-004",
+   "kind": "sum",
+   "question": "森田さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "72400"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.55,
+   "calls": 1,
+   "prompt_tokens": 3105,
+   "evaluated_tokens": 3105,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-005",
+   "kind": "sum",
+   "question": "橋本さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "57500"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.58,
+   "calls": 1,
+   "prompt_tokens": 3124,
+   "evaluated_tokens": 3124,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-006",
+   "kind": "sum",
+   "question": "木村さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "54400"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.63,
+   "calls": 1,
+   "prompt_tokens": 3137,
+   "evaluated_tokens": 3137,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-007",
+   "kind": "sum",
+   "question": "斎藤さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "52800"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.62,
+   "calls": 1,
+   "prompt_tokens": 3140,
+   "evaluated_tokens": 3140,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-008",
+   "kind": "sum",
+   "question": "岡本さんが出張で使った交通費を全部足すといくらですか?",
+   "accept": [
+    "81500"
+   ],
+   "found": true,
+   "answer": "120000円",
+   "correct": false,
+   "seconds": 5.54,
+   "calls": 1,
+   "prompt_tokens": 3107,
+   "evaluated_tokens": 3107,
+   "generated_tokens": 13,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"120000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-009",
+   "kind": "current",
+   "question": "いまの「配送ルート最適化」の予算額を教えてください。",
+   "accept": [
+    "3200万円"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.16,
+   "calls": 1,
+   "prompt_tokens": 2930,
+   "evaluated_tokens": 2930,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-010",
+   "kind": "lookup",
+   "question": "「配送ルート最適化」の発注元はどこでしたっけ?",
+   "accept": [
+    "立花ホテル"
+   ],
+   "found": true,
+   "answer": "立花ホテル",
+   "correct": true,
+   "seconds": 5.04,
+   "calls": 1,
+   "prompt_tokens": 2862,
+   "evaluated_tokens": 2862,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"立花ホテル\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-011",
+   "kind": "history",
+   "question": "「配送ルート最適化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "12月2日"
+   ],
+   "found": true,
+   "answer": "12月2日",
+   "correct": true,
+   "seconds": 5.25,
+   "calls": 1,
+   "prompt_tokens": 2929,
+   "evaluated_tokens": 2929,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"12月2日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-012",
+   "kind": "count",
+   "question": "これまでに「配送ルート最適化」で不具合は何回起きましたか?",
+   "accept": [
+    "4"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.84,
+   "calls": 1,
+   "prompt_tokens": 2754,
+   "evaluated_tokens": 2754,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-013",
+   "kind": "hop",
+   "question": "「配送ルート最適化」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "新潟"
+   ],
+   "found": true,
+   "answer": "松本さん",
+   "correct": false,
+   "seconds": 5.16,
+   "calls": 1,
+   "prompt_tokens": 2942,
+   "evaluated_tokens": 2942,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"松本さん\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-014",
+   "kind": "current",
+   "question": "いまの「会員基盤再構築」の予算額を教えてください。",
+   "accept": [
+    "2900万円"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.26,
+   "calls": 1,
+   "prompt_tokens": 2992,
+   "evaluated_tokens": 2992,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-015",
+   "kind": "lookup",
+   "question": "「会員基盤再構築」の発注元はどこでしたっけ?",
+   "accept": [
+    "常盤精機"
+   ],
+   "found": true,
+   "answer": "常盤精機",
+   "correct": true,
+   "seconds": 5.05,
+   "calls": 1,
+   "prompt_tokens": 2869,
+   "evaluated_tokens": 2869,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"常盤精機\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-016",
+   "kind": "history",
+   "question": "「会員基盤再構築」は当初いつ納める予定でしたか?",
+   "accept": [
+    "12月28日"
+   ],
+   "found": true,
+   "answer": "12月28日",
+   "correct": true,
+   "seconds": 5.51,
+   "calls": 1,
+   "prompt_tokens": 3050,
+   "evaluated_tokens": 3050,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"12月28日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-017",
+   "kind": "count",
+   "question": "これまでに「会員基盤再構築」で不具合は何回起きましたか?",
+   "accept": [
+    "4"
+   ],
+   "found": true,
+   "answer": "14",
+   "correct": false,
+   "seconds": 4.83,
+   "calls": 1,
+   "prompt_tokens": 2765,
+   "evaluated_tokens": 2765,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"14\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-018",
+   "kind": "hop",
+   "question": "「会員基盤再構築」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "6220"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.41,
+   "calls": 1,
+   "prompt_tokens": 3039,
+   "evaluated_tokens": 3039,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-019",
+   "kind": "current",
+   "question": "いまの「図面検索サービス」の予算額を教えてください。",
+   "accept": [
+    "300万円"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 5.15,
+   "calls": 1,
+   "prompt_tokens": 2937,
+   "evaluated_tokens": 2937,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-020",
+   "kind": "lookup",
+   "question": "「図面検索サービス」の発注元はどこでしたっけ?",
+   "accept": [
+    "若葉学園"
+   ],
+   "found": true,
+   "answer": "若葉学園",
+   "correct": true,
+   "seconds": 5.06,
+   "calls": 1,
+   "prompt_tokens": 2855,
+   "evaluated_tokens": 2855,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"若葉学園\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-021",
+   "kind": "history",
+   "question": "「図面検索サービス」は当初いつ納める予定でしたか?",
+   "accept": [
+    "11月10日"
+   ],
+   "found": true,
+   "answer": "11月10日",
+   "correct": true,
+   "seconds": 5.35,
+   "calls": 1,
+   "prompt_tokens": 2990,
+   "evaluated_tokens": 2990,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"11月10日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-022",
+   "kind": "count",
+   "question": "これまでに「図面検索サービス」で不具合は何回起きましたか?",
+   "accept": [
+    "4"
+   ],
+   "found": true,
+   "answer": "14",
+   "correct": false,
+   "seconds": 4.83,
+   "calls": 1,
+   "prompt_tokens": 2748,
+   "evaluated_tokens": 2748,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"14\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-023",
+   "kind": "hop",
+   "question": "「図面検索サービス」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "熊本"
+   ],
+   "found": true,
+   "answer": "金沢オフィス",
+   "correct": false,
+   "seconds": 4.81,
+   "calls": 1,
+   "prompt_tokens": 2700,
+   "evaluated_tokens": 2700,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"金沢オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-024",
+   "kind": "lookup",
+   "question": "「経費精算クラウド化」の発注元はどこでしたっけ?",
+   "accept": [
+    "朝霧書店"
+   ],
+   "found": true,
+   "answer": "朝霧書店",
+   "correct": true,
+   "seconds": 5.09,
+   "calls": 1,
+   "prompt_tokens": 2868,
+   "evaluated_tokens": 2868,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"朝霧書店\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-025",
+   "kind": "history",
+   "question": "「経費精算クラウド化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "11月9日"
+   ],
+   "found": true,
+   "answer": "11月9日",
+   "correct": true,
+   "seconds": 5.21,
+   "calls": 1,
+   "prompt_tokens": 2963,
+   "evaluated_tokens": 2963,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"11月9日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-026",
+   "kind": "count",
+   "question": "これまでに「経費精算クラウド化」で不具合は何回起きましたか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "14",
+   "correct": false,
+   "seconds": 4.82,
+   "calls": 1,
+   "prompt_tokens": 2749,
+   "evaluated_tokens": 2749,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"14\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-027",
+   "kind": "hop",
+   "question": "「経費精算クラウド化」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "1714"
+   ],
+   "found": true,
+   "answer": "1736",
+   "correct": false,
+   "seconds": 5.3,
+   "calls": 1,
+   "prompt_tokens": 2978,
+   "evaluated_tokens": 2978,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"1736\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-028",
+   "kind": "current",
+   "question": "「経費精算クラウド化」の納期、最新だといつになっていますか?",
+   "accept": [
+    "11月24日"
+   ],
+   "found": true,
+   "answer": "11月24日",
+   "correct": true,
+   "seconds": 5.17,
+   "calls": 1,
+   "prompt_tokens": 2911,
+   "evaluated_tokens": 2911,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"11月24日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-029",
+   "kind": "lookup",
+   "question": "「予約サイト統合」の発注元はどこでしたっけ?",
+   "accept": [
+    "三崎工業"
+   ],
+   "found": true,
+   "answer": "三崎工業",
+   "correct": true,
+   "seconds": 5.11,
+   "calls": 1,
+   "prompt_tokens": 2862,
+   "evaluated_tokens": 2862,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"三崎工業\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-030",
+   "kind": "history",
+   "question": "「予約サイト統合」は当初いつ納める予定でしたか?",
+   "accept": [
+    "11月21日"
+   ],
+   "found": true,
+   "answer": "11月21日",
+   "correct": true,
+   "seconds": 5.22,
+   "calls": 1,
+   "prompt_tokens": 2944,
+   "evaluated_tokens": 2944,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"11月21日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-031",
+   "kind": "count",
+   "question": "これまでに「予約サイト統合」で不具合は何回起きましたか?",
+   "accept": [
+    "3"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.82,
+   "calls": 1,
+   "prompt_tokens": 2727,
+   "evaluated_tokens": 2727,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-032",
+   "kind": "hop",
+   "question": "「予約サイト統合」をいま率いている責任者の勤務地はどこですか?",
+   "accept": [
+    "新潟"
+   ],
+   "found": true,
+   "answer": "金沢オフィス",
+   "correct": false,
+   "seconds": 5.18,
+   "calls": 1,
+   "prompt_tokens": 2922,
+   "evaluated_tokens": 2922,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"金沢オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-033",
+   "kind": "current",
+   "question": "「予約サイト統合」の納期、最新だといつになっていますか?",
+   "accept": [
+    "9月1日"
+   ],
+   "found": true,
+   "answer": "9月1日",
+   "correct": true,
+   "seconds": 5.07,
+   "calls": 1,
+   "prompt_tokens": 2891,
+   "evaluated_tokens": 2891,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"9月1日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-034",
+   "kind": "none",
+   "question": "「検査工程デジタル化」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 5.02,
+   "calls": 1,
+   "prompt_tokens": 2876,
+   "evaluated_tokens": 2876,
+   "generated_tokens": 7,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-035",
+   "kind": "lookup",
+   "question": "「検査工程デジタル化」の発注元はどこでしたっけ?",
+   "accept": [
+    "桜木運輸"
+   ],
+   "found": true,
+   "answer": "桜木運輸",
+   "correct": true,
+   "seconds": 5.05,
+   "calls": 1,
+   "prompt_tokens": 2868,
+   "evaluated_tokens": 2868,
+   "generated_tokens": 9,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"桜木運輸\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-036",
+   "kind": "history",
+   "question": "「検査工程デジタル化」は当初いつ納める予定でしたか?",
+   "accept": [
+    "9月4日"
+   ],
+   "found": true,
+   "answer": "9月4日",
+   "correct": true,
+   "seconds": 5.22,
+   "calls": 1,
+   "prompt_tokens": 2930,
+   "evaluated_tokens": 2930,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"9月4日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-037",
+   "kind": "count",
+   "question": "これまでに「検査工程デジタル化」で不具合は何回起きましたか?",
+   "accept": [
+    "5"
+   ],
+   "found": true,
+   "answer": "10",
+   "correct": false,
+   "seconds": 4.82,
+   "calls": 1,
+   "prompt_tokens": 2700,
+   "evaluated_tokens": 2700,
+   "generated_tokens": 8,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"10\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-038",
+   "kind": "hop",
+   "question": "「検査工程デジタル化」のいまの責任者に電話したいのですが、内線は何番ですか?",
+   "accept": [
+    "4434"
+   ],
+   "found": true,
+   "answer": "2055",
+   "correct": false,
+   "seconds": 5.18,
+   "calls": 1,
+   "prompt_tokens": 2964,
+   "evaluated_tokens": 2964,
+   "generated_tokens": 10,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"2055\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-039",
+   "kind": "current",
+   "question": "「検査工程デジタル化」の納期、最新だといつになっていますか?",
+   "accept": [
+    "11月20日"
+   ],
+   "found": true,
+   "answer": "11月20日",
+   "correct": true,
+   "seconds": 5.11,
+   "calls": 1,
+   "prompt_tokens": 2855,
+   "evaluated_tokens": 2855,
+   "generated_tokens": 12,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"11月20日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-040",
+   "kind": "none",
+   "question": "「社内ヘルプデスク刷新」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": true,
+   "answer": "3800万円",
+   "correct": false,
+   "seconds": 4.67,
+   "calls": 1,
+   "prompt_tokens": 2602,
+   "evaluated_tokens": 2602,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"3800万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test-2-041",
+   "kind": "none",
+   "question": "「売場分析ダッシュボード」にはいくら予算が付いていますか?",
+   "accept": null,
+   "found": true,
+   "answer": "3800万円",
+   "correct": false,
+   "seconds": 5.07,
+   "calls": 1,
+   "prompt_tokens": 2880,
+   "evaluated_tokens": 2880,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"answer\": \"3800万円\"}"
+   ],
+   "error": null
+  }
+ ]
+}
