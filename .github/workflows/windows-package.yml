@@ -41,7 +41,7 @@ jobs:
         run: |
           python -m pip install (Get-Item dist\*.whl).FullName
           Remove-Item -Recurse surge_adapter   # the tests must not see the source copy
-          python -m unittest tests.test_local_runtime tests.test_long_term_memory -v
+          python -m unittest tests.test_local_runtime tests.test_long_term_memory tests.test_memory_changes -v
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: SURGE-windows-x64
@@ -82,6 +82,12 @@ jobs:
           $parts = $answer -split "参照したメモ"
           if ($parts.Count -ne 2 -or $parts[0] -notmatch "4182") { throw "wrong answer" }
           if (-not (Test-Path "$user\.surge\memory.journal")) { throw "notes were stored elsewhere" }
+          Surge add --date 2026-04-01 "営業会議は火曜日の10時から。"
+          Surge add --date 2026-06-01 "営業会議は水曜日に変更になった。"
+          $changes = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli changes | Out-String
+          $changes
+          if ($changes -notmatch "火曜日.*水曜日") { throw "the change was not reported" }
+          Surge ask "営業会議は何曜日?"
           $runtime = Get-Process llama-server | ForEach-Object { $_.Modules } | Where-Object ModuleName -eq "MSVCP140.dll"
           $runtime | Select-Object FileName
           if (-not $runtime -or ($runtime.FileName -notlike "$user*")) { throw "not using the bundled runtime" }
