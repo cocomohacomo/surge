@@ -87,7 +87,9 @@ jobs:
           $changes = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli changes | Out-String
           $changes
           if ($changes -notmatch "火曜日.*水曜日") { throw "the change was not reported" }
-          Surge ask "営業会議は何曜日?"
+          $answer = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli ask "営業会議は何曜日?" | Out-String
+          $answer
+          if (($answer -split "参照したメモ")[0] -notmatch "水曜") { throw "answered with the old value" }
           $runtime = Get-Process llama-server | ForEach-Object { $_.Modules } | Where-Object ModuleName -eq "MSVCP140.dll"
           $runtime | Select-Object FileName
           if (-not $runtime -or ($runtime.FileName -notlike "$user*")) { throw "not using the bundled runtime" }
