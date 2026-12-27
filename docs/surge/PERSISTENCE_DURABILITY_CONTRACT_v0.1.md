@@ -25,12 +25,20 @@ that all filesystems or storage devices provide identical guarantees.
 ## EventJournal commit durability
 
 A transaction is framed as BEGIN, zero or more EVENT frames, and a COMMIT
-frame. Each appended frame is flushed through the C++ stream, closed, and
-synchronized to stable storage before the next frame is appended.
+frame. The file is synchronized to stable storage twice per transaction: after
+the last EVENT frame, before COMMIT is written, and again after COMMIT.
 
-- POSIX: each frame uses `fsync` on the journal file. Initial journal creation
-  additionally synchronizes the containing directory.
-- Windows: each frame uses `FlushFileBuffers` on the journal file handle.
+- POSIX uses `fsync` on the journal file. Initial journal creation additionally
+  synchronizes the containing directory.
+- Windows uses `FlushFileBuffers` on the journal file handle.
+- After a power cut the frames of an uncommitted transaction may be cut short,
+  torn or zero-filled. Recovery removes such a tail only if no intact COMMIT
+  frame follows the damage, and saves the removed bytes as `<journal>.torn`.
+  Damage in front of an intact COMMIT frame is corruption: opening fails and
+  the file is left unchanged.
+- Damage to the very last COMMIT frame itself cannot be told apart from an
+  interrupted write. That transaction is dropped and its bytes are kept in
+  `<journal>.torn`.
 - A successful commit is acknowledged only after the COMMIT frame's durability
   barrier succeeds.
 - A failure before the COMMIT frame is durable is treated as uncommitted on

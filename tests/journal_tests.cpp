@@ -1,9 +1,12 @@
 #include "test_support.hpp"
 #include "surge/event_journal.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
+#include <vector>
 #include <chrono>
 #include <thread>
 #ifdef _WIN32
@@ -275,6 +278,59 @@ int main(int argc, char** argv) {
     const auto retry=recovered.commit("tx-commit-lost","idem-commit-lost",0,
       {{"ev-commit-lost","TEST","commit marker lost after sync failure"}});
     CHECK(retry.committed&&!retry.duplicate&&retry.state_version==1);
+  }
+  // A power cut before COMMIT may leave any part of the new transaction
+  // unwritten: cut short, or a hole of zeros. The earlier commit must survive.
+  {
+    const auto torn_path = (root / "torn.sgj").string();
+    const std::vector<JournalEvent> notes{
+        {"torn-1", "TEST", "first"}, {"torn-2", "TEST", "C \"looks like a commit\" 2 1"},
+        {"torn-3", "TEST", "third"}};
+    std::size_t before = 0, uncommitted = 0;
+    {
+      EventJournal journal(torn_path, [&](std::size_t frame) {
+        if (frame == 3) before = static_cast<std::size_t>(std::filesystem::file_size(torn_path));
+        if (frame == 7) uncommitted = static_cast<std::size_t>(std::filesystem::file_size(torn_path));
+        return true;
+      });
+      CHECK(journal.open());
+      CHECK(journal.commit("seed", "seed", 0, {{"seed", "TEST", "kept"}}).committed);
+      CHECK(journal.commit("torn", "torn", 1, notes).committed);
+    }
+    CHECK(before > 0 && uncommitted > before);
+    std::string full;
+    {
+      std::ifstream in(torn_path, std::ios::binary);
+      std::ostringstream bytes; bytes << in.rdbuf(); full = bytes.str();
+    }
+    const auto open_with = [&](const std::string& bytes, bool expect_open) {
+      { std::ofstream out(torn_path, std::ios::binary | std::ios::trunc); out << bytes; }
+      EventJournal journal(torn_path);
+      CHECK(journal.open() == expect_open);
+      if (!expect_open) return;
+      CHECK(journal.state_version() == 1);
+      CHECK(journal.committed_events().size() == 1);
+      CHECK(journal.committed_events().front().payload == "kept");
+    };
+    for (std::size_t at = before; at < uncommitted; ++at) {
+      open_with(full.substr(0, at), true);
+      auto zero_tail = full.substr(0, uncommitted);
+      std::fill(zero_tail.begin() + static_cast<std::ptrdiff_t>(at), zero_tail.end(), '\0');
+      open_with(zero_tail, true);
+      auto hole = full.substr(0, uncommitted);
+      const auto end = std::min(at + 16, uncommitted);
+      std::fill(hole.begin() + static_cast<std::ptrdiff_t>(at),
+                hole.begin() + static_cast<std::ptrdiff_t>(end), '\0');
+      open_with(hole, true);
+      // The same hole in front of a durable COMMIT is corruption, never dropped.
+      hole += full.substr(uncommitted);
+      open_with(hole, false);
+      CHECK(std::filesystem::file_size(torn_path) == full.size());
+    }
+    open_with(full.substr(0, uncommitted), true);
+    EventJournal journal(torn_path);
+    CHECK(journal.open());
+    CHECK(journal.commit("torn", "torn", 1, notes).committed);
   }
   // Configurable memory budgets fail closed before durable append and on replay.
   const auto bounded_path = (root / "bounded.sgj").string();

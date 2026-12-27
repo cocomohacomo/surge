@@ -90,6 +90,25 @@ std::uint32_t crc32(const std::string& data) {
   }
   return ~crc;
 }
+std::uint32_t get_u32(const char* bytes) {
+  std::uint32_t value = 0;
+  for (int i = 0; i < 4; ++i)
+    value |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])) << (i * 8);
+  return value;
+}
+// True if an intact COMMIT frame starts anywhere in these bytes. COMMIT is
+// written only after everything before it is durable, so damage in front of
+// one is real corruption, while damage with none behind it is a write that a
+// crash or power cut interrupted.
+bool contains_commit_frame(const std::string& bytes) {
+  static const std::string kStart = "C \"";
+  for (auto at = bytes.find(kStart, 4); at != std::string::npos; at = bytes.find(kStart, at + 1)) {
+    const std::size_t length = get_u32(bytes.data() + at - 4);
+    if (length > kMaxFrame || length > bytes.size() - at || bytes.size() - at - length < 4) continue;
+    if (get_u32(bytes.data() + at + length) == crc32(bytes.substr(at, length))) return true;
+  }
+  return false;
+}
 void put_u32(std::ostream& out, std::uint32_t value) {
   for (int i = 0; i < 4; ++i) out.put(static_cast<char>((value >> (i * 8)) & 0xFFU));
 }
@@ -386,6 +405,7 @@ bool EventJournal::recover() {
   std::map<std::string, Pending> pending;
   bool truncated_tail = false;
   std::streamoff truncate_at = 0;
+  std::string damage;
   for (;;) {
     const auto frame_start = in.tellg();
     char length_bytes[4]{};
@@ -395,15 +415,15 @@ bool EventJournal::recover() {
     if (length_read != 4) {
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
-    const auto b0 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[0]));
-    const auto b1 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[1]));
-    const auto b2 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[2]));
-    const auto b3 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[3]));
-    const std::uint32_t length = b0 | (b1 << 8U) | (b2 << 16U) | (b3 << 24U);
-    if (length > kMaxFrame) { last_error_ = "JOURNAL_FRAME_LENGTH_INVALID"; return false; }
+    const std::uint32_t length = get_u32(length_bytes);
+    if (length == 0 || length > kMaxFrame) {  // zero: space the crash left unwritten
+      damage = "JOURNAL_FRAME_LENGTH_INVALID";
+      truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
+    }
     std::string payload(length, '\0');
     in.read(payload.data(), static_cast<std::streamsize>(length));
     if (in.gcount() != static_cast<std::streamsize>(length)) {
+      damage = "JOURNAL_FRAME_LENGTH_INVALID";
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
     char crc_bytes[4]{};
@@ -411,14 +431,9 @@ bool EventJournal::recover() {
     if (in.gcount() != 4) {
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
-    const auto c0 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[0]));
-    const auto c1 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[1]));
-    const auto c2 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[2]));
-    const auto c3 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[3]));
-    const std::uint32_t stored_crc = c0 | (c1 << 8U) | (c2 << 16U) | (c3 << 24U);
-    if (stored_crc != crc32(payload)) {
-      last_error_ = "JOURNAL_CHECKSUM_MISMATCH@" + std::to_string(static_cast<long long>(frame_start));
-      return false;
+    if (get_u32(crc_bytes) != crc32(payload)) {
+      damage = "JOURNAL_CHECKSUM_MISMATCH@" + std::to_string(static_cast<long long>(frame_start));
+      truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
     std::istringstream frame(payload);
     char type = 0; frame >> type;
@@ -512,8 +527,22 @@ bool EventJournal::recover() {
     }
   }
   if (!checkpoint_header_seen) {
-    last_error_ = "JOURNAL_CHECKPOINT_HEADER_MISSING";
+    last_error_ = damage.empty() ? "JOURNAL_CHECKPOINT_HEADER_MISSING" : damage;
     return false;
+  }
+  if (!damage.empty()) {
+    in.clear();
+    in.seekg(truncate_at);
+    std::ostringstream rest;
+    rest << in.rdbuf();
+    if (contains_commit_frame(rest.str())) { last_error_ = damage; return false; }
+    // Nothing committed is lost, but keep the removed bytes for inspection.
+    std::ofstream torn(native_path(path_ + ".torn"), std::ios::binary | std::ios::trunc);
+    torn << rest.str();
+    torn.close();
+    if (!torn || !sync_file_to_stable_storage(path_ + ".torn")) {
+      last_error_ = "JOURNAL_TORN_TAIL_SAVE_ERROR"; return false;
+    }
   }
   if (!pending.empty()) {
     for (const auto& item : pending) {

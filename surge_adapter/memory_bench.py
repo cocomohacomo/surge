@@ -52,7 +52,9 @@ def run(output: Path, count: int = 1000) -> dict[str, Any]:
     seconds: dict[str, float] = {}
     report: dict[str, Any] = {"machine": local_runtime.machine(), "notes": count, "seconds": seconds}
     print(f"{count}件の架空のメモで計測します。数分かかります。")
-    with tempfile.TemporaryDirectory() as folder:
+    # Beside the real notes: a temporary folder may be kept in memory, which hides disk waits.
+    local_runtime.home().mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="bench-", dir=local_runtime.home()) as folder:
         store = Path(folder) / "bench.journal"
         with SemanticCoreBridge(store) as core:
             _, seconds["store_all_notes"] = _timed(lambda: LongTermMemory(core).add_records(notes))
