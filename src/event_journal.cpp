@@ -316,7 +316,7 @@ bool EventJournal::open() {
   return true;
 }
 
-bool EventJournal::append_frame(const std::string& payload) {
+bool EventJournal::append_frame(const std::string& payload, bool sync) {
   if (payload.size() > kMaxFrame) { last_error_ = "JOURNAL_FRAME_TOO_LARGE"; return false; }
   if (append_frame_gate_) {
     try {
@@ -348,7 +348,7 @@ bool EventJournal::append_frame(const std::string& payload) {
       return false;
     }
   }
-  if (!sync_file_to_stable_storage(path_)) {
+  if (sync && !sync_file_to_stable_storage(path_)) {
     last_error_ = "JOURNAL_SYNC_ERROR";
     return false;
   }
@@ -577,11 +577,13 @@ JournalCommitResult EventJournal::commit(const std::string& tx, const std::strin
       (limits_.max_transactions && transaction_ids_.size() >= limits_.max_transactions)) {
     return {false, false, state_version_, "JOURNAL_RESOURCE_LIMIT_EXCEEDED"};
   }
-  if (!append_frame(begin_frame(tx, idem, expected, fingerprint))) {
+  if (!append_frame(begin_frame(tx, idem, expected, fingerprint), false)) {
     opened_ = false; return {false, false, state_version_, last_error_};
   }
-  for (const auto& event : events) {
-    if (!append_frame(event_frame(tx, event))) {
+  // Frames before COMMIT are ignored by recovery, so one barrier after the
+  // last event is enough: it makes all of them durable before COMMIT is written.
+  for (std::size_t i = 0; i < events.size(); ++i) {
+    if (!append_frame(event_frame(tx, events[i]), i + 1 == events.size())) {
       opened_ = false; return {false, false, state_version_, last_error_};
     }
   }
