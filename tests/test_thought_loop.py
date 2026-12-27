@@ -8,7 +8,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from benchmark_thought_loop import correct, mentions  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
-from surge_adapter.thought_loop import ThoughtLoop, total  # noqa: E402
+from surge_adapter.thought_loop import (  # noqa: E402
+    ANSWER_SYSTEM, COUNT_SYSTEM, KIND_SYSTEM, READ_SYSTEM, SPLIT_SYSTEM, ThoughtLoop, total)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -22,39 +23,30 @@ RECORDS = [
 
 
 class ScriptedModel:
-    """Replays replies in order; a reply may be a function of the prompt."""
+    """Answers each kind of call; reading is a lookup from cues in the prompt to a value."""
 
-    def __init__(self, *replies):
-        self.replies, self.prompts = list(replies), []
+    def __init__(self, about="倉庫", pick="最新", first="なし", then="なし", cues=None, wording=None, fail_after=None):
+        self.kind, self.split = {"about": about, "pick": pick}, {"first": first, "then": then}
+        self.cues, self.wording, self.fail_after = cues or {}, wording, fail_after
+        self.prompts = {KIND_SYSTEM: [], SPLIT_SYSTEM: [], READ_SYSTEM: [], COUNT_SYSTEM: [], ANSWER_SYSTEM: []}
 
     def complete(self, system, user, schema, max_tokens):
-        self.prompts.append(user)
-        reply = self.replies.pop(0)
-        if isinstance(reply, Exception):
-            raise reply
-        return reply(user) if callable(reply) else reply
+        if self.fail_after is not None and len(self.prompts[READ_SYSTEM]) >= self.fail_after:
+            raise ConnectionError("power off")
+        self.prompts[system].append(user)
+        if system == KIND_SYSTEM:
+            return self.kind
+        if system == SPLIT_SYSTEM:
+            return self.split
+        if system == ANSWER_SYSTEM:
+            return {"answer": self.wording}
+        miss = "いいえ" if system == COUNT_SYSTEM else "なし"
+        return {"answer": next((v for cue, v in self.cues.items() if all(c in user for c in cue.split("|"))), miss)}
 
 
-YES, NO = {"ok": "はい"}, {"ok": "いいえ"}
-
-
-def plan(ask, pick="最新", first="なし", about="倉庫"):
-    return {"first": first, "ask": ask, "about": about, "pick": pick}
-
-
-def read(**values):
-    """Reply with the value whose cue appears on each numbered record of the prompt."""
-    def reply(user):
-        result = {}
-        for text in user.splitlines()[1:]:
-            number, _, rest = text.partition(". ")
-            result[number] = next((v for cue, v in values.items() if cue in rest), "なし")
-        return result
-    return reply
-
-
-HOP = plan("<1>の内線番号", first="「倉庫」の責任者は誰か")
-LEAD = read(佐藤さんに="佐藤さん", 引き継ぐ="鈴木さん")
+LEAD = {"責任者は佐藤さん": "佐藤さん", "引き継ぐ": "鈴木さん"}
+PHONE = {"佐藤さんの内線番号は1": "1111", "鈴木さんの内線番号は2": "2222"}
+HOP = {"first": "「倉庫」の責任者は?", "then": "<1>の内線番号は?", "cues": {**{"責任者は?|" + cue: v for cue, v in LEAD.items()}, **PHONE}}
 
 
 class ThoughtLoopTests(unittest.TestCase):
@@ -63,90 +55,71 @@ class ThoughtLoopTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.journal = pathlib.Path(folder.name) / "memory.sgj"
 
-    def open(self):
+    def open(self, extra=()):
         core = SemanticCoreBridge(self.journal)
         self.addCleanup(core.close)
-        return core, ThoughtMemory(core)
+        memory = ThoughtMemory(core)
+        memory.add_records(RECORDS + list(extra))
+        return core, memory
 
     def test_second_hop_uses_the_current_value(self):
         _, memory = self.open()
-        self.assertEqual(memory.add_records(RECORDS), 5)
         self.assertEqual(memory.add_records(RECORDS), 0)
-        model = ScriptedModel(HOP, LEAD, YES, read(鈴木さんの内線="2222"), YES)
-        result = ThoughtLoop(model, memory).run("「倉庫」の責任者の内線は?")
+        result = ThoughtLoop(ScriptedModel(**HOP), memory).run("「倉庫」の責任者の内線は?")
         self.assertEqual((result["answer"], result["reused"]), ("2222", False))
         steps = memory.steps(result["run"])
-        self.assertEqual(steps[1]["ask"], "鈴木さんの内線番号")
+        self.assertEqual(steps[1]["ask"], "鈴木さんの内線番号は?")
         self.assertEqual([(f["value"], f["current"]) for f in memory.findings(steps[0]["id"])],
                          [("佐藤さん", False), ("鈴木さん", True)])
 
     def test_first_value_ignores_later_changes(self):
         _, memory = self.open()
-        memory.add_records(RECORDS)
-        model = ScriptedModel(plan("「倉庫」の責任者は誰か", "最初"), LEAD, YES)
-        self.assertEqual(ThoughtLoop(model, memory).run("最初の責任者は?")["answer"], "佐藤さん")
+        result = ThoughtLoop(ScriptedModel(pick="最初", cues=LEAD), memory).run("最初の責任者は?")
+        self.assertEqual(result["answer"], "佐藤さん")
 
-    def test_interrupted_run_resumes_after_reopen_without_repeating_calls(self):
+    def test_interrupted_run_resumes_after_reopen_without_repeating_finished_steps(self):
         core, memory = self.open()
-        memory.add_records(RECORDS)
-        broken = ScriptedModel(HOP, LEAD, YES, ConnectionError("power off"))
-        with self.assertRaises(ConnectionError):
-            ThoughtLoop(broken, memory).run("内線は?")
+        with self.assertRaises(ConnectionError):  # fails while reading for the second step
+            ThoughtLoop(ScriptedModel(**HOP, fail_after=2), memory).run("内線は?")
         core.close()
 
         core, memory = self.open()
-        rest = ScriptedModel(read(鈴木さんの内線="2222"), YES)
+        rest = ScriptedModel(**HOP)
         self.assertEqual(ThoughtLoop(rest, memory).run("内線は?")["answer"], "2222")
+        self.assertEqual(rest.prompts[KIND_SYSTEM], [])
+        self.assertTrue(all("鈴木さんの内線番号は?" in p for p in rest.prompts[READ_SYSTEM]))
         core.close()
 
         _, memory = self.open()
-        again = ThoughtLoop(ScriptedModel(), memory).run("内線は?")
+        again = ThoughtLoop(ScriptedModel(fail_after=0), memory).run("内線は?")
         self.assertTrue(again["reused"])
         memory.add_records([{"date": "2026-04-01", "text": "鈴木さんの内線番号は3333。"}])
         self.assertNotEqual(memory.run_id("内線は?"), again["run"])
 
     def test_invented_values_are_dropped(self):
         _, memory = self.open()
-        memory.add_records(RECORDS)
-        model = ScriptedModel(plan("佐藤さんの内線番号", about="佐藤さん"), read(佐藤さんの内線="9999"))
+        model = ScriptedModel(about="佐藤さん", cues={"内線番号は1111": "9999"})
         self.assertFalse(ThoughtLoop(model, memory).run("佐藤さんの内線は?")["found"])
-
-    def test_proposal_that_fails_the_check_is_not_the_latest_value(self):
-        _, memory = self.open()
-        memory.add_records(RECORDS + [
-            {"date": "2026-04-01", "text": "「倉庫」の責任者を田中さんにする案は見送り。"}])
-        cues = read(佐藤さんに="佐藤さん", 引き継ぐ="鈴木さん", 案は="田中さん")
-        model = ScriptedModel(plan("「倉庫」の責任者は誰か"), cues, NO, YES)
-        self.assertEqual(ThoughtLoop(model, memory).run("責任者は?")["answer"], "鈴木さん")
 
     def test_records_naming_someone_else_are_not_read(self):
         _, memory = self.open()
-        memory.add_records(RECORDS)
-        model = ScriptedModel(plan("鈴木さんの内線番号", about="鈴木さん"), read(鈴木さんの内線="2222"), YES)
-        ThoughtLoop(model, memory).run("鈴木さんの内線は?")
-        self.assertNotIn("1111", model.prompts[1])
+        model = ScriptedModel(about="鈴木さん", cues=PHONE)
+        self.assertEqual(ThoughtLoop(model, memory).run("鈴木さんの内線番号は?")["answer"], "2222")
+        self.assertNotIn("1111", "".join(model.prompts[READ_SYSTEM]))
 
-    def test_counting_and_adding_read_past_one_batch(self):
-        _, memory = self.open()
-        memory.add_records([{"date": f"2026-05-{d:02d}", "text": f"佐藤さんが出張。交通費{d}00円。"}
-                            for d in range(1, 13)])
-
-        def amounts(user):
-            return {t.split(".")[0]: t.split("交通費")[1].rstrip("。") for t in user.splitlines()[1:]}
-
-        def happened(user):
-            return {t.split(".")[0]: "はい" for t in user.splitlines()[1:]}
-        for pick, expected, reply in (("合計", "7800円", amounts), ("件数", "12件", happened)):
-            model = ScriptedModel(plan("佐藤さんの交通費", pick, about="佐藤さん"), reply, reply)
-            self.assertEqual(ThoughtLoop(model, memory).run(pick)["answer"], expected)
+    def test_counting_and_adding_are_done_in_code(self):
+        trips = [{"date": f"2026-05-{d:02d}", "text": f"佐藤さんが出張。交通費{d}00円。"} for d in range(1, 16)]
+        _, memory = self.open(trips)
+        amounts = {f"交通費{d}00円": f"{d}00円" for d in range(1, 16)}
+        for pick, cues, expected in (("合計", amounts, "12000円"), ("件数", {"出張。": "はい"}, "15件")):
+            model = ScriptedModel(about="佐藤さん", pick=pick, cues=cues)
+            self.assertEqual(ThoughtLoop(model, memory).run(f"佐藤さんの出張の交通費 {pick}")["answer"], expected)
 
     def test_open_ended_list_is_worded_by_the_model(self):
         _, memory = self.open()
-        memory.add_records(RECORDS)
-        model = ScriptedModel(plan("「倉庫」の責任者は誰か", "一覧"), LEAD,
-                              {"answer": "佐藤さんから鈴木さんに交代"})
-        ThoughtLoop(model, memory).run("経緯は?")
-        self.assertIn("- [2026-01-10] 佐藤さん\n- [2026-03-10] 鈴木さん", model.prompts[-1])
+        model = ScriptedModel(pick="一覧", cues=LEAD, wording="佐藤さんから鈴木さんに交代")
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の経緯は?")["answer"], model.wording)
+        self.assertIn("- [2026-01-10] 佐藤さん\n- [2026-03-10] 鈴木さん", model.prompts[ANSWER_SYSTEM][0])
 
     def test_total_refuses_mixed_or_ambiguous_values(self):
         self.assertEqual(total(["12,000円", "交通費500円"]), "12500円")

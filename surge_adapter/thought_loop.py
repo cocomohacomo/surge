@@ -1,8 +1,8 @@
 """Answer a question over records that do not fit in a small LLM's context.
 
 The code owns the loop. The model makes only narrow choices, each in one short
-call: how to split the question, and what each of a handful of records says
-about one part. SURGE holds everything in between, and picking the latest value,
+call: what kind of question it is, whether it has to be split, and
+what one record says about it. SURGE holds everything in between, and picking the latest value,
 counting and adding up are done by the Core and by code, not by the model.
 """
 from __future__ import annotations
@@ -39,71 +39,98 @@ ANSWER_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["answer"],
     "properties": {"answer": {"type": "string", "maxLength": 200}}}
 
-PLAN_SYSTEM = """質問に答えるために、記録から何を調べるかを決めます。
-first: 答えを調べる前に、先に突き止める必要がある人や物。なければ「なし」。
-ask: 調べること。first があるときは、その答えを ＜1＞ と書く。
+KIND_SYSTEM = """質問の種類を見分けます。
 about: 質問に出てくる人名や件名を、そのまま書き写す。
-pick: 見つかった値の使い方。最新=今の値 最初=変更される前の値 件数=何件・何回あったか 合計=全部足した金額や量 一覧=その他
+pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何件・何回あったか 合計=全部足した金額や量 一覧=経緯や一覧
 
 質問: 会報の締め切りはいつですか?
-{"first":"なし","ask":"会報の締め切りはいつか","about":"会報","pick":"最新"}
-質問: 体育祭の予算は今いくらですか?
-{"first":"なし","ask":"体育祭の予算はいくらか","about":"体育祭","pick":"最新"}
-質問: 合唱部の今の部長の誕生日はいつですか?
-{"first":"合唱部の部長は誰か","ask":"＜1＞の誕生日はいつか","about":"合唱部","pick":"最新"}
-質問: 花壇の当番は、もともと誰でしたか?
-{"first":"なし","ask":"花壇の当番は誰か","about":"花壇","pick":"最初"}
+{"about":"会報","pick":"最新"}
 質問: 体育館の雨漏りは今までに何回ありましたか?
-{"first":"なし","ask":"体育館で雨漏りがあった","about":"体育館","pick":"件数"}
-質問: 園芸部の部長はどのクラスですか?
-{"first":"園芸部の部長は誰か","ask":"＜1＞のクラスはどこか","about":"園芸部","pick":"最新"}
+{"about":"体育館","pick":"件数"}
+質問: 体育祭の予算は今いくらですか?
+{"about":"体育祭","pick":"最新"}
+質問: 花壇の当番は、もともと誰でしたか?
+{"about":"花壇","pick":"最初"}
 質問: 石田さんの本の購入費は全部でいくらですか?
-{"first":"なし","ask":"石田さんの本の購入費はいくらか","about":"石田さん","pick":"合計"}
+{"about":"石田さん","pick":"合計"}
+質問: 合唱部の今の部長の誕生日はいつですか?
+{"about":"合唱部","pick":"最新"}
+質問: 音楽室の修理で壊れた窓は何枚でしたか?
+{"about":"音楽室","pick":"件数"}
+質問: 文化祭の会場はどう変わってきましたか?
+{"about":"文化祭","pick":"一覧"}
 質問: 青木さんの住所はどこですか?
-{"first":"なし","ask":"青木さんの住所はどこか","about":"青木さん","pick":"最新"}"""
-PLAN_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["first", "ask", "about", "pick"],
-    "properties": {"first": {"type": "string", "maxLength": 60}, "ask": {"type": "string", "maxLength": 60},
-                   "about": {"type": "string", "maxLength": 40}, "pick": {"enum": list(PICKS)}}}
+{"about":"青木さん","pick":"最新"}"""
+KIND_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["about", "pick"],
+    "properties": {"about": {"type": "string", "maxLength": 40}, "pick": {"enum": list(PICKS)}}}
 
-READ_SYSTEM = """メモを1件ずつ確認し、「調べること」の答えがそのメモに書かれているかを判定します。
-書かれていれば、答えの部分だけをメモの言葉のまま短く書き写します。
-書かれていない、別の人や別の件の話である、案だけで決まらなかった、のどれかなら「なし」と書きます。
+SPLIT_SYSTEM = """質問が「誰か」や「何か」を経由しているかを見分けます。
+「合唱部の部長の誕生日」のように、間にいる人や物が分からないと答えを調べられない質問だけを2つに分けます。
+first: 先に調べる質問。分けなくてよければ「なし」。
+then: 次に調べる質問。first の答えが入るところは ＜1＞ と書く。分けなくてよければ「なし」。
 
-例
-調べること: 合唱部の部長は誰か
-1. [2025-04-02] 合唱部の部長は青木さんになった。
-2. [2025-05-10] 合唱部の楽譜を石田さんが整理した。
-3. [2025-06-01] 合唱部の部長が上野さんに代わった。
-4. [2025-06-20] 合唱部の部長を江口さんにする話が出たが、やめることになった。
-{"1":"青木さん","2":"なし","3":"上野さん","4":"なし"}"""
+質問: 会報の締め切りはいつですか?
+{"first":"なし","then":"なし"}
+質問: 合唱部の今の部長の誕生日はいつですか?
+{"first":"合唱部の今の部長は誰ですか?","then":"＜1＞の誕生日はいつですか?"}
+質問: 体育祭の予算は今いくらですか?
+{"first":"なし","then":"なし"}
+質問: 図書室の本はどの店から買いましたか?
+{"first":"なし","then":"なし"}
+質問: 園芸部をいままとめている部長は、どのクラスの人ですか?
+{"first":"園芸部のいまの部長は誰ですか?","then":"＜1＞はどのクラスの人ですか?"}
+質問: 花壇の当番は、もともと誰でしたか?
+{"first":"なし","then":"なし"}
+質問: 青木さんの住所はどこですか?
+{"first":"なし","then":"なし"}"""
+SPLIT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["first", "then"],
+    "properties": {"first": {"type": "string", "maxLength": 60}, "then": {"type": "string", "maxLength": 60}}}
 
-COUNT_SYSTEM = """メモを1件ずつ確認し、「調べること」がその日に実際に起きたという記録かどうかを「はい」「いいえ」で答えます。
+READ_SYSTEM = """メモ1件に、質問の答えになる言葉が書かれているかを調べます。
+書かれていれば、その言葉だけをメモのまま短く書き写します。書かれていなければ「なし」と書きます。
+別の人や別の件の話、案だけで決まらなかった話は「なし」です。
 
-例
-調べること: 体育館で雨漏りがあった
-1. [2025-04-02] 体育館で雨漏り。バケツを置いて対応した。
-2. [2025-05-10] 体育館の床を掃除した。
-3. [2025-06-01] 体育館の入口付近に雨水が垂れてきた。修理済み。
-{"1":"はい","2":"いいえ","3":"はい"}"""
-
-CHECK_SYSTEM = """メモに書かれた内容から、問いの答えがその通りだと言えるかを「はい」「いいえ」で答えます。
-案や検討だけで決まらなかったこと、別の人や別の件の話、別の役割の話は「いいえ」です。
-
+質問: 合唱部の今の部長は誰ですか?
 メモ: 合唱部の部長が上野さんに代わった。
-問い: 合唱部の部長は誰か
-答え: 上野さん
-{"ok":"はい"}
-メモ: 合唱部の部長を江口さんにする話が出たが、やめることになった。
-問い: 合唱部の部長は誰か
-答え: 江口さん
-{"ok":"いいえ"}
+{"answer":"上野さん"}
+質問: 合唱部の今の部長は誰ですか?
 メモ: 合唱部の楽譜を石田さんが整理した。
-問い: 合唱部の部長は誰か
-答え: 石田さん
-{"ok":"いいえ"}"""
-YES_NO = {"enum": ["はい", "いいえ"]}
-CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ok"], "properties": {"ok": YES_NO}}
+{"answer":"なし"}
+質問: 発表会はいつですか?
+メモ: 発表会は9月3日ではなく9月10日になった。
+{"answer":"9月10日"}
+質問: 発表会はいつですか?
+メモ: 発表会を10月1日にする話が出たが、やめることになった。
+{"answer":"なし"}
+質問: 石田さんの本の購入費は全部でいくらですか?
+メモ: 石田さんが本を購入。代金は2,400円。
+{"answer":"2,400円"}
+質問: 図書室の本はどの店から買いましたか?
+メモ: 図書室の本が南町書店から届いた。係は青木さん。
+{"answer":"南町書店"}"""
+
+COUNT_SYSTEM = """質問で数えたい出来事が、メモ1件に書かれているかを「はい」「いいえ」で答えます。
+
+質問: 体育館の雨漏りは今までに何回ありましたか?
+メモ: 体育館で雨漏り。バケツを置いて対応した。
+{"answer":"はい"}
+質問: 体育館の雨漏りは今までに何回ありましたか?
+メモ: 体育館の床を青木さんが掃除した。
+{"answer":"いいえ"}
+質問: 図書室の本の紛失は何件ですか?
+メモ: 図書室の本の並べ方を見直すことになった。
+{"answer":"いいえ"}
+質問: 図書室の本の紛失は何件ですか?
+メモ: 図書室で本がなくなっていると連絡。石田さんが見つけて棚に戻した。
+{"answer":"はい"}"""
+READ_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["answer"],
+    "properties": {"answer": {"type": "string", "maxLength": 40}}}
+COUNT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["answer"],
+    "properties": {"answer": {"enum": ["はい", "いいえ"]}}}
 
 
 class ChatModel(Protocol):
@@ -179,8 +206,9 @@ def as_answer(reply: dict[str, Any]) -> dict[str, Any]:
 class ThoughtLoop:
     model: ChatModel
     memory: ThoughtMemory
-    batch_records: int = 6
-    max_batches: int = 6
+    max_records: int = 12  # read for one value
+    max_listed: int = 40  # read for counting, adding, listing ...
+    patience: int = 8  # ... unless this many in a row add nothing
 
     def run(self, question: str) -> dict[str, Any]:
         run = self.memory.run_id(question)
@@ -208,62 +236,40 @@ class ThoughtLoop:
         return {**answer, "run": run, "reused": False}
 
     def _plan(self, question: str) -> list[dict[str, str]]:
-        """One step, or two when the question first needs somebody or something identified.
+        """One step, or two when the question goes through somebody or something unnamed.
         A second step has no `about`: it is about whatever the first step finds."""
-        plan = self.model.complete(PLAN_SYSTEM, f"質問: {question}", PLAN_SCHEMA, 200)
-        ask = re.sub(r"[＜<]1[＞>]", "＜1＞", plan["ask"])
-        last = {"ask": ask, "about": plan["about"], "pick": plan["pick"]}
-        if plan["first"].strip() in ("", NONE) or "＜1＞" not in ask:
+        kind = self.model.complete(KIND_SYSTEM, f"質問: {question}", KIND_SCHEMA, 80)
+        last = {"ask": question, "about": kind["about"], "pick": kind["pick"]}
+        if kind["pick"] not in (LATEST, FIRST):
             return [last]
-        return [{"ask": plan["first"], "about": plan["about"], "pick": LATEST}, {**last, "about": ""}]
+        split = self.model.complete(SPLIT_SYSTEM, f"質問: {question}", SPLIT_SCHEMA, 120)
+        then = re.sub(r"[＜<]1[＞>]", "＜1＞", split["then"])
+        if split["first"].strip() in ("", NONE) or "＜1＞" not in then:
+            return [last]
+        return [{**last, "ask": split["first"], "pick": LATEST}, {**last, "ask": then, "about": ""}]
 
     def _read(self, step: dict[str, Any]) -> list[dict[str, str]]:
-        """Read ranked records in batches. One value: stop at the first batch that has it.
-        Counting, adding, listing: stop at the first batch that adds nothing."""
+        """Read the best-ranked records one at a time; small models mix up records read together."""
         ranked = self.memory.search(step["ask"])
         named = [k for k in ranked if normalize(step["about"]) in normalize(self.memory.records[k]["text"])]
         ranked = named or ranked  # records that name the subject, if any do
-        single, findings = step["pick"] in (LATEST, FIRST), []
-        for start in range(0, min(len(ranked), self.batch_records * self.max_batches), self.batch_records):
-            found = self._extract(step, sorted(ranked[start:start + self.batch_records]))
-            if single:
-                found = self._confirm(step, found)
-            findings += found
-            if bool(found) == single:
-                break
-        return findings
-
-    def _extract(self, step: dict[str, Any], keys: list[str]) -> list[dict[str, str]]:
-        records = [self.memory.records[key] for key in keys]
-        numbers = [str(n) for n in range(1, len(keys) + 1)]
-        counting = step["pick"] == COUNT
-        cell = YES_NO if counting else {"type": "string", "maxLength": 40}
-        reply = self.model.complete(
-            COUNT_SYSTEM if counting else READ_SYSTEM,
-            f"調べること: {step['ask']}\n" + "\n".join(
-                f"{n}. [{r['date']}] {r['text']}" for n, r in zip(numbers, records)),
-            {"type": "object", "additionalProperties": False, "required": numbers,
-             "properties": {n: cell for n in numbers}}, 400)
-        findings = []
-        for number, key, record in zip(numbers, keys, records):
-            value = reply[number].strip()
+        single, counting = step["pick"] in (LATEST, FIRST), step["pick"] == COUNT
+        findings, misses = [], 0
+        for key in ranked[:self.max_records if single else self.max_listed]:
+            text = self.memory.records[key]["text"]
+            value = self.model.complete(
+                COUNT_SYSTEM if counting else READ_SYSTEM, f"質問: {step['ask']}\nメモ: {text}",
+                COUNT_SCHEMA if counting else READ_SCHEMA, 60)["answer"].strip()
             if counting:
-                value = record["text"][:40] if value == "はい" else ""
-            # A value that is not in the record was invented or misattributed.
-            if value and value != NONE and normalize(value) in normalize(record["text"]):
+                value = text[:40] if value == "はい" else NONE
+            # A value that is not in the record was invented.
+            if value and value != NONE and normalize(value) in normalize(text):
                 findings.append({"record": key, "value": value})
-        return findings
-
-    def _confirm(self, step: dict[str, Any], findings: list[dict[str, str]]) -> list[dict[str, str]]:
-        """Check the finding that would become the answer on its own; drop it and try the next if it fails."""
-        end = 0 if step["pick"] == FIRST else -1
-        while findings:
-            text = self.memory.records[findings[end]["record"]]["text"]
-            reply = self.model.complete(
-                CHECK_SYSTEM, f"メモ: {text}\n問い: {step['ask']}\n答え: {findings[end]['value']}", CHECK_SCHEMA, 20)
-            if reply["ok"] == "はい":
-                break
-            findings.pop(end)
+                misses = 0
+            else:
+                misses += 1
+                if not single and misses >= self.patience:
+                    break
         return findings
 
     def _answer(self, question: str, steps: list[dict[str, Any]], value: str | None) -> dict[str, Any]:
