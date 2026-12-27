@@ -44,10 +44,10 @@ def _run(args: argparse.Namespace) -> int:
         notes = [{"date": args.date, "text": line} for line in lines if line.strip()]
         with open_store(args.store) as core:
             memory = LongTermMemory(core)
-            before = set(memory.changes.changes)
+            known = set(memory.records)
             print(f"{memory.add_records(notes)}件を保存しました（合計{len(memory.records)}件）。")
             for change in memory.changes.changes:
-                if change not in before:
+                if not {change.old.record, change.new.record} <= known:
                     print(change.describe())
         return 0
     if args.command == "changes":
