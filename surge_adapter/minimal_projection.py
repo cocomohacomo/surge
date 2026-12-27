@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
+from pathlib import Path
 from typing import Any, Mapping
 
 from jsonschema import Draft202012Validator

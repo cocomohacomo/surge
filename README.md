@@ -1,8 +1,49 @@
 # SURGE
 
-Universal Context Cognition Framework.
+A context cognition framework for small language models that run on an
+ordinary laptop. The first usable feature is long-term memory: it stores notes,
+finds the ones related to a question, and hands only those to a local LLM.
 
-## Adoption and evaluation\n\n- **v0.9 implementation map:** [docs/surge/IMPLEMENTATION_MAP_v0.1.md](docs/surge/IMPLEMENTATION_MAP_v0.1.md)\n- **Single-use-case evaluation protocol:** [docs/evaluation/MEETING_DECISIONS_EVALUATION_v0.1.md](docs/evaluation/MEETING_DECISIONS_EVALUATION_v0.1.md)\n- **Journal operations, backup and migration:** [docs/surge/JOURNAL_OPERATIONS_v0.1.md](docs/surge/JOURNAL_OPERATIONS_v0.1.md)\n- **Backup/verify/restore tool:** `python tools/journal_backup.py --help`\n- **Common adapter runner:** `python tools/run_meeting_decision_adapter.py --help`\n- **Independent gold corpus staging:** [tests/benchmark/meeting_decisions/README.md](tests/benchmark/meeting_decisions/README.md)\n\n- **Minimal Information Projection v0.1 (migration contract):** [docs/surge/MINIMAL_INFORMATION_PROJECTION_v0.1.md](docs/surge/MINIMAL_INFORMATION_PROJECTION_v0.1.md)\n- **Minimal Projection schema:** [schemas/surge-minimal-projection-v0.1.schema.json](schemas/surge-minimal-projection-v0.1.schema.json)\n- **Minimal Projection fixtures:** [tests/conformance/SURGE_MINIMAL_PROJECTION_v0.1.json](tests/conformance/SURGE_MINIMAL_PROJECTION_v0.1.json)\n\n## Current specification
+**Windowsで試す:** ビルドは不要です。手順は [docs/WINDOWS_QUICKSTART.md](docs/WINDOWS_QUICKSTART.md) にあります。
+
+## Status
+
+Alpha. What runs today:
+
+- **Long-term memory** (`surge-memory`): notes are kept in a journal and survive
+  a restart; search uses a small Japanese embedding model; answers come from a
+  local model through llama.cpp. Accuracy has been measured only on synthetic
+  Japanese notes, and speed has not yet been measured on a laptop.
+- **C++17 Core** with a C ABI: journal, context graph, clusters, snapshots and
+  resource budgets.
+
+Many documents under `docs/surge/` are design specifications and describe more
+than the code does. The [v1.1 implementation map](docs/surge/IMPLEMENTATION_MAP_v1.1.md)
+tells them apart.
+
+## Install from source (Python)
+
+```sh
+python -m pip install .   # needs a C++17 compiler; the wheel then contains the Core
+surge-memory setup        # downloads the models; llama-server must be on PATH except on 64-bit Windows
+surge-memory add "経費精算の締め日は毎月25日"
+surge-memory ask "経費精算はいつまで?"
+```
+
+## Adoption and evaluation
+
+- **v0.9 implementation map:** [docs/surge/IMPLEMENTATION_MAP_v0.1.md](docs/surge/IMPLEMENTATION_MAP_v0.1.md)
+- **Single-use-case evaluation protocol:** [docs/evaluation/MEETING_DECISIONS_EVALUATION_v0.1.md](docs/evaluation/MEETING_DECISIONS_EVALUATION_v0.1.md)
+- **Journal operations, backup and migration:** [docs/surge/JOURNAL_OPERATIONS_v0.1.md](docs/surge/JOURNAL_OPERATIONS_v0.1.md)
+- **Backup/verify/restore tool:** `python tools/journal_backup.py --help`
+- **Common adapter runner:** `python tools/run_meeting_decision_adapter.py --help`
+- **Independent gold corpus staging:** [tests/benchmark/meeting_decisions/README.md](tests/benchmark/meeting_decisions/README.md)
+
+- **Minimal Information Projection v0.1 (migration contract):** [docs/surge/MINIMAL_INFORMATION_PROJECTION_v0.1.md](docs/surge/MINIMAL_INFORMATION_PROJECTION_v0.1.md)
+- **Minimal Projection schema:** [schemas/surge-minimal-projection-v0.1.schema.json](schemas/surge-minimal-projection-v0.1.schema.json)
+- **Minimal Projection fixtures:** [tests/conformance/SURGE_MINIMAL_PROJECTION_v0.1.json](tests/conformance/SURGE_MINIMAL_PROJECTION_v0.1.json)
+
+## Current specification
 
 - **Foundational architecture v1.1.0 (new normative target):** [docs/surge/SPECIFICATION_v1.1.md](docs/surge/SPECIFICATION_v1.1.md)
 - **v1.1 minimal projection schema:** [schemas/surge-v1.1-projection.schema.json](schemas/surge-v1.1-projection.schema.json)
@@ -17,7 +58,11 @@ Universal Context Cognition Framework.
 - **Chaos Cluster conformance CC01-CC20:** [tests/conformance/SURGE_CHAOS_CLUSTER_v1.0.json](tests/conformance/SURGE_CHAOS_CLUSTER_v1.0.json)
 - **Chaos Cluster Core implementation:** [docs/surge/CHAOS_CLUSTER_CORE_IMPLEMENTATION_v1.0.md](docs/surge/CHAOS_CLUSTER_CORE_IMPLEMENTATION_v1.0.md)
 
-- **ContextHint Graph Reasoning v0.2:** [docs/surge/CONTEXT_HINT_GRAPH_REASONING_v0.2.md](docs/surge/CONTEXT_HINT_GRAPH_REASONING_v0.2.md)\n- **Graph-Derived ContextHint v0.1:** [docs/surge/GRAPH_DERIVED_CONTEXT_HINT_v0.1.md](docs/surge/GRAPH_DERIVED_CONTEXT_HINT_v0.1.md)\n- **ContextHint + Durable RetrievalTicket v0.1:** ContextHint priority and journal-backed ticket issue/resolution are integrated into the retrieval bridge. See [CONTEXT_RETRIEVAL_v0.1.md](docs/surge/CONTEXT_RETRIEVAL_v0.1.md).\n- **Persistent Context Retrieval v0.1:** [docs/surge/CONTEXT_RETRIEVAL_v0.1.md](docs/surge/CONTEXT_RETRIEVAL_v0.1.md)\n- **Atomic ScopeSpan Transaction v0.1:** [docs/surge/ATOMIC_SCOPESPAN_TRANSACTION_v0.1.md](docs/surge/ATOMIC_SCOPESPAN_TRANSACTION_v0.1.md)
+- **ContextHint Graph Reasoning v0.2:** [docs/surge/CONTEXT_HINT_GRAPH_REASONING_v0.2.md](docs/surge/CONTEXT_HINT_GRAPH_REASONING_v0.2.md)
+- **Graph-Derived ContextHint v0.1:** [docs/surge/GRAPH_DERIVED_CONTEXT_HINT_v0.1.md](docs/surge/GRAPH_DERIVED_CONTEXT_HINT_v0.1.md)
+- **ContextHint + Durable RetrievalTicket v0.1:** ContextHint priority and journal-backed ticket issue/resolution are integrated into the retrieval bridge. See [CONTEXT_RETRIEVAL_v0.1.md](docs/surge/CONTEXT_RETRIEVAL_v0.1.md).
+- **Persistent Context Retrieval v0.1:** [docs/surge/CONTEXT_RETRIEVAL_v0.1.md](docs/surge/CONTEXT_RETRIEVAL_v0.1.md)
+- **Atomic ScopeSpan Transaction v0.1:** [docs/surge/ATOMIC_SCOPESPAN_TRANSACTION_v0.1.md](docs/surge/ATOMIC_SCOPESPAN_TRANSACTION_v0.1.md)
 
 - **Atomic Packet-Semantic Transaction v0.1:** [docs/surge/ATOMIC_PACKET_SEMANTIC_TRANSACTION_v0.1.md](docs/surge/ATOMIC_PACKET_SEMANTIC_TRANSACTION_v0.1.md)
 
@@ -52,7 +97,8 @@ Universal Context Cognition Framework.
 - **ScopeSpan type validator:** [docs/surge/SCOPE_VALIDATOR_v0.1.md](docs/surge/SCOPE_VALIDATOR_v0.1.md)
 - **Question / Interest / Focus router:** [docs/surge/QUESTION_ROUTER_v0.1.md](docs/surge/QUESTION_ROUTER_v0.1.md)
 - **Dependency impact engine:** [docs/surge/DEPENDENCY_ENGINE_v0.1.md](docs/surge/DEPENDENCY_ENGINE_v0.1.md)
-- **Claim temporal validity:** [docs/surge/CLAIM_TEMPORAL_VALIDITY_v0.1.md](docs/surge/CLAIM_TEMPORAL_VALIDITY_v0.1.md)\n- **Japanese temporal recognition:** [docs/surge/JAPANESE_TEMPORAL_RECOGNITION_v0.1.md](docs/surge/JAPANESE_TEMPORAL_RECOGNITION_v0.1.md)
+- **Claim temporal validity:** [docs/surge/CLAIM_TEMPORAL_VALIDITY_v0.1.md](docs/surge/CLAIM_TEMPORAL_VALIDITY_v0.1.md)
+- **Japanese temporal recognition:** [docs/surge/JAPANESE_TEMPORAL_RECOGNITION_v0.1.md](docs/surge/JAPANESE_TEMPORAL_RECOGNITION_v0.1.md)
 - **Temporal Claim binding:** [docs/surge/TEMPORAL_CLAIM_BINDING_v0.1.md](docs/surge/TEMPORAL_CLAIM_BINDING_v0.1.md)
 - **Typed Context Graph:** [docs/surge/CONTEXT_GRAPH_v0.1.md](docs/surge/CONTEXT_GRAPH_v0.1.md)
 - **Event journal design:** [docs/surge/EVENT_JOURNAL_v0.1.md](docs/surge/EVENT_JOURNAL_v0.1.md)
@@ -116,12 +162,12 @@ by journal restart replay. A live external LLM endpoint is not called in CI.
 The end-to-end runtime test executes packet admission, typed graph commit,
 contradiction-to-Question/Interest routing, ambiguous-focus suppression,
 dependency impact calculation, ContextHint budget handling and RetrievalTicket
-resolution, followed by shared-journal replay. Current CI passes 15/15 CTest targets and 168/168 Python tests. All 5 Draft 2020-12 schemas and D01-D20 fixture
-structural contracts validate.
+resolution, followed by shared-journal replay. Test results are on
+the [Actions page](https://github.com/cocomohacomo/surge/actions).
 
 This establishes execution of the implemented LLM-to-Core path, not complete
 v0.9 semantic conformance. D01-D20 are not yet all end-to-end semantic tests.
-Typed ScopeSpan validation, ContextGraph persistence and restart replay are now implemented. Automatic high-accuracy LLM scope extraction, cross-process cluster and contradiction lookup, cross-process cluster and contradiction lookup, automatic high-quality LLM ScopeSpan extraction, quality metrics, RTF, p99 latency and peak RSS remain unimplemented or unmeasured. See the runtime execution report for the exact
+Typed ScopeSpan validation, ContextGraph persistence and restart replay are now implemented. Automatic high-accuracy LLM scope extraction, cross-process cluster and contradiction lookup, automatic high-quality LLM ScopeSpan extraction, quality metrics, RTF, p99 latency and peak RSS remain unimplemented or unmeasured. See the runtime execution report for the exact
 boundary and reproducible commands.
 
 ### Packet source integrity
@@ -152,10 +198,20 @@ Question nodes support durable DUPLICATES, CONTAINS, AGREES_WITH, CONFLICTS_WITH
 ## Question reevaluation discovery
 
 The Core can discover bounded, direct and transitive dependent Questions without changing their lifecycle state. See [Question Reevaluation Discovery API v0.1](docs/surge/QUESTION_REEVALUATION_DISCOVERY_API_v0.1.md).
-\n\n## Question forgetting and memory lifecycle\n\nRetention recommendations weigh contradiction strength (0.30), unresolved importance (0.25), Focus relevance (0.20), recurrence (0.15), and recency (0.10). Low-scoring Questions may be marked DORMANT; history and QuestionAspect status remain intact. ARCHIVED is explicit long-term storage, and ACTIVE supports recall. Forgetting never resolves a Question or deletes provenance. See [Question Forgetting and Memory Lifecycle v0.1](docs/surge/QUESTION_FORGETTING_MEMORY_LIFECYCLE_v0.1.md).\n
+
+
+## Question forgetting and memory lifecycle
+
+Retention recommendations weigh contradiction strength (0.30), unresolved importance (0.25), Focus relevance (0.20), recurrence (0.15), and recency (0.10). Low-scoring Questions may be marked DORMANT; history and QuestionAspect status remain intact. ARCHIVED is explicit long-term storage, and ACTIVE supports recall. Forgetting never resolves a Question or deletes provenance. See [Question Forgetting and Memory Lifecycle v0.1](docs/surge/QUESTION_FORGETTING_MEMORY_LIFECYCLE_v0.1.md).
+
 
 Capacity enforcement can atomically demote the lowest-scoring active Questions when the configured active-memory limit is exceeded. Scores are required for every currently active Question; ties are resolved by Question ID. See [Question Memory Capacity Enforcement v0.1](docs/surge/QUESTION_MEMORY_CAPACITY_ENFORCEMENT_v0.1.md).
-\n\n## Core-derived Question memory planning\n\n`plan_question_memory_capacity(max_active)` is a read-only Core operation that ranks ACTIVE Questions from durable contradiction links, current Focus interest, QuestionAspect lifecycle, aspect-count recurrence proxy, and a neutral recency factor. Questions participating in a Question dependency edge receive a minimum retention score of 0.75. The result includes factor breakdowns and proposed DORMANT candidates; it never changes state. Recency is deliberately neutral because the Core does not infer wall-clock time. Apply a reviewed plan separately with `enforce_question_memory_capacity` and the returned `state_version`.\n
+
+
+## Core-derived Question memory planning
+
+`plan_question_memory_capacity(max_active)` is a read-only Core operation that ranks ACTIVE Questions from durable contradiction links, current Focus interest, QuestionAspect lifecycle, aspect-count recurrence proxy, and a neutral recency factor. Questions participating in a Question dependency edge receive a minimum retention score of 0.75. The result includes factor breakdowns and proposed DORMANT candidates; it never changes state. Recency is deliberately neutral because the Core does not infer wall-clock time. Apply a reviewed plan separately with `enforce_question_memory_capacity` and the returned `state_version`.
+
 
 ## Compact Recognition Engine
 
@@ -226,11 +282,8 @@ find_package(Surge CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE surge::surge_core)
 ```
 
-The Python adapter can be installed separately with `python -m pip install .`
-(or built as a wheel with `python -m build --wheel`). It installs the
-versioned schema resources and depends on `jsonschema`. Install the native
-C++ library with CMake as above, then set `SURGE_CORE_LIBRARY` to the installed
-shared-library path when using the ctypes bridge. The Python wheel does not
-bundle a platform-specific native binary yet. See
+The Python wheel (`python -m build --wheel`) contains the native Core and the
+schemas for the platform it was built on. Set `SURGE_CORE_LIBRARY` or
+`SURGE_CORE_PREFIX` only to use a different Core build. See
 [the library rollout gate](docs/surge/LIBRARY_ROLLOUT_GATE_v0.1.md) for
 supported deployment boundaries and remaining release blockers.

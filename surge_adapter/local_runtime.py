@@ -43,19 +43,23 @@ class Asset:
 EMBEDDING_MODEL = Asset(
     "ruri-v3-30m-Q8_0.gguf",
     "https://huggingface.co/keisuke-miyako/ruri-v3-30m-gguf-q8_0/resolve/"
-    "132d6c09877964a9dfa84ac1ffd415b41e943db8/ruri-v3-30m-Q8_0.gguf",
+    "0258d7a6897ce6c1b93910255c1f88a6b157cbdd/ruri-v3-30m-Q8_0.gguf",
     "dae6a66151a3fae4286704cbb906e7202aed69e987f6e230ee431ce1f7d7d08e", 41_569_184)
 CHAT_MODEL = Asset(
     "Qwen3.5-2B-Q4_K_M.gguf",
     "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/"
     "802854bfd388ed92748de119df31327962811548/Qwen3.5-2B-Q4_K_M.gguf",
     "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", 1_280_835_840)
-WINDOWS_SERVER = Asset("@SERVER@", "@URL@", "@SHA@", 0)
+WINDOWS_SERVER = Asset(
+    "llama-b13723-bin-win-cpu-x64.zip",
+    "https://github.com/ggml-org/llama.cpp/releases/download/b13723/llama-b13723-bin-win-cpu-x64.zip",
+    "79af08e3ce39df2de79030790e33036a82304c25cabcf662e769d38e23b8b2b2", 27_791_715)
 
 ROLES = {
     "embedding": (EMBEDDING_MODEL, ["--embeddings", "--pooling", "mean",
                                     "-c", "2048", "-b", "2048", "-ub", "2048"]),
-    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096"]),
+    # Without these limits the server keeps old prompts and can use over 6 GB.
+    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "1"]),
 }
 
 
@@ -65,6 +69,16 @@ def home() -> Path:
 
 def asset_path(asset: Asset) -> Path:
     return home() / "downloads" / asset.filename
+
+
+def _own_chat_model() -> str | None:
+    """A GGUF file the user prefers over the default chat model."""
+    return os.environ.get("SURGE_CHAT_MODEL")
+
+
+def _model_path(role: str) -> Path:
+    own = _own_chat_model() if role == "chat" else None
+    return Path(own) if own else asset_path(ROLES[role][0])
 
 
 # --- downloading -----------------------------------------------------------
@@ -147,6 +161,11 @@ def _install_server() -> None:
     with zipfile.ZipFile(archive) as bundle:
         bundle.extractall(staging)
     executable, = staging.rglob("llama-server.exe")
+    # llama.cpp needs the Visual C++ runtime. The portable package carries it
+    # beside python.exe; a copy here also wins over an outdated system one.
+    for pattern in ("msvcp140*.dll", "vcruntime140*.dll"):
+        for library in Path(sys.executable).parent.glob(pattern):
+            shutil.copy2(library, executable.parent)
     shutil.rmtree(folder, ignore_errors=True)
     executable.parent.replace(folder)
     shutil.rmtree(staging, ignore_errors=True)
@@ -154,8 +173,12 @@ def _install_server() -> None:
 
 def setup() -> None:
     """Download whatever is missing and check files that were placed by hand."""
-    for model, _ in ROLES.values():
-        path = asset_path(model)
+    for role, (model, _) in ROLES.items():
+        path = _model_path(role)
+        if path != asset_path(model):
+            if not path.is_file():
+                raise LocalRuntimeError(f"SURGE_CHAT_MODEL のファイルがありません: {path}")
+            continue
         if path.is_file() and _sha256(path) != model.sha256:
             raise LocalRuntimeError(f"{path} の内容が想定と異なります。削除してからもう一度実行してください。")
         download(model)
@@ -168,14 +191,16 @@ def setup() -> None:
 
 def missing() -> list[str]:
     """What setup still has to provide."""
-    names = [model.filename for model, _ in ROLES.values() if not asset_path(model).is_file()]
+    names = [_model_path(role).name for role in ROLES if not _model_path(role).is_file()]
     return names + ([] if server_command() else ["llama-server"])
 
 
 # --- servers ---------------------------------------------------------------
 
 def _alias(role: str) -> str:
-    return f"surge-{role}-{ROLES[role][0].sha256[:12]}"
+    own = _own_chat_model() if role == "chat" else None
+    identity = hashlib.sha256(own.encode()).hexdigest() if own else ROLES[role][0].sha256
+    return f"surge-{role}-{identity[:12]}"
 
 
 def _state_file(role: str) -> Path:
@@ -208,12 +233,12 @@ def ensure(role: str) -> str:
     if lacking:
         raise LocalRuntimeError(f"準備ができていません（不足: {', '.join(lacking)}）。"
                                 "先に surge-memory setup を実行してください。")
-    model, options = ROLES[role]
+    options = ROLES[role][1]
     port = _free_port()
     log = home() / "run" / f"{role}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(server_command()), "-m", str(asset_path(model)), "--alias", _alias(role),
-               "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--no-webui",
+    command = [str(server_command()), "-m", str(_model_path(role)), "--alias", _alias(role),
+               "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--no-ui",
                "--sleep-idle-seconds", str(IDLE_SECONDS), *options]
     detached = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
                 if sys.platform == "win32" else {"start_new_session": True})
@@ -235,8 +260,8 @@ def ensure(role: str) -> str:
     if process.poll() is None:
         process.kill()
         reason = f"{START_TIMEOUT}秒以内に起動しませんでした"
-    elif process.returncode & 0xFFFFFFFF == 0xC0000135:  # STATUS_DLL_NOT_FOUND
-        reason = ("Microsoft Visual C++ 再頒布可能パッケージ（x64）が必要です: "
+    elif process.returncode & 0xFFFFFFFF in (0xC0000135, 0xC0000005):  # runtime missing or too old
+        reason = ("Microsoft Visual C++ 再頒布可能パッケージ（x64）が無いか古い可能性があります: "
                   "https://aka.ms/vs/17/release/vc_redist.x64.exe")
     else:
         reason = f"終了コード {process.returncode}"

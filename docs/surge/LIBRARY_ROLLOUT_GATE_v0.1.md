@@ -10,9 +10,8 @@ decision.
 
 - Native Core: C++17 shared library with a C ABI.
 - Build system: CMake.
-- Python: a standalone adapter wheel builds and installs in an isolated
-  environment; the wheel does not bundle the native Core binary. The native
-  library remains a separately installed artifact.
+- Python: a platform wheel that contains the native Core and schemas. A
+  portable Windows zip adds Python itself (`tools/build_windows_package.py`).
 - Core state: journal-backed, single-process writer model. Multi-process
   writer coordination is not supported.
 - Resource limits: logical admission budgets are available through the

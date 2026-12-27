@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- Ship the native Core and schemas inside the Python wheel, and build a portable Windows zip that needs no compiler, installer or administrator rights.
+- `surge-memory setup` downloads pinned models and llama.cpp; `search` and `ask` start them when needed. Add `doctor`, `stop` and `bench`.
+- Journal paths are UTF-8 on Windows too, so notes work under a Japanese user folder. C++ callers must pass UTF-8, not the ANSI code page.
+- Retrieval renders only the requested page, which makes opening a large memory several times faster.
+
 ## [0.9.14] - 2026-11-16
 
 - Add a Japanese-first streaming text runtime with replaceable Recognizer protocol.
