@@ -1,9 +1,10 @@
 name: SURGE dual mandatory quality gates
 
+# Not run on pull requests: the gates stay closed until a qualified corpus exists,
+# so they would mark every change as failed. The tests here also run in conformance.yml.
 on:
-  pull_request:
   push:
-    branches: ["main", "feat/**"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
