@@ -12,7 +12,7 @@ def schema_path(filename: str) -> Path:
     source_tree = Path(__file__).resolve().parents[1] / "schemas" / filename
     if source_tree.is_file():
         return source_tree
-    installed = Path(sys.prefix) / "share" / "surge" / "schemas" / filename
+    installed = Path(__file__).resolve().parent / "schemas" / filename
     if installed.is_file():
         return installed
     raise FileNotFoundError(f"SURGE_SCHEMA_NOT_INSTALLED:{filename}")
@@ -21,9 +21,9 @@ def schema_path(filename: str) -> Path:
 def native_core_candidates(explicit: str | Path | None = None) -> list[Path]:
     """Return deterministic native Core candidates in precedence order.
 
-    SURGE_CORE_LIBRARY is the strongest override. SURGE_CORE_PREFIX and the
-    active Python prefix support relocatable CMake installs. Source build
-    locations remain a development fallback.
+    SURGE_CORE_LIBRARY is the strongest override, then SURGE_CORE_PREFIX. The
+    library bundled in the wheel comes next, before CMake installs in the
+    active Python prefix and source build locations.
     """
     if sys.platform == "win32":
         names = ("surge_core.dll",)
@@ -48,6 +48,8 @@ def native_core_candidates(explicit: str | Path | None = None) -> list[Path]:
     configured_prefix = os.environ.get("SURGE_CORE_PREFIX")
     if configured_prefix:
         prefixes.append(Path(configured_prefix).expanduser())
+    bundled = Path(__file__).resolve().parent  # wheels carry the Core here
+    prefixes.append(bundled)
     prefixes.extend((Path(sys.prefix), Path(sys.base_prefix)))
     for prefix in prefixes:
         for directory in (prefix / "lib", prefix / "lib64", prefix / "bin", prefix):

@@ -43,9 +43,15 @@ bool add_identity_cost(std::size_t current, const std::string& key,
   return true;
 }
 
+// Paths are UTF-8 on every platform, as in SnapshotStore. The narrow Windows
+// file APIs would read them in the ANSI code page and break Japanese folders.
+std::filesystem::path native_path(const std::string& value) {
+  return std::filesystem::u8path(value);
+}
+
 bool sync_file_to_stable_storage(const std::string& path) {
 #ifdef _WIN32
-  HANDLE file = CreateFileA(path.c_str(), GENERIC_WRITE,
+  HANDLE file = CreateFileW(native_path(path).c_str(), GENERIC_WRITE,
       FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
       FILE_ATTRIBUTE_NORMAL, nullptr);
   if (file == INVALID_HANDLE_VALUE) return false;
@@ -65,7 +71,7 @@ bool sync_parent_directory(const std::string& path) {
   (void)path;
   return true;
 #else
-  auto parent = std::filesystem::path(path).parent_path();
+  auto parent = native_path(path).parent_path();
   if (parent.empty()) parent = ".";
   const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY);
   if (fd < 0) return false;
@@ -83,6 +89,25 @@ std::uint32_t crc32(const std::string& data) {
       crc = (crc >> 1U) ^ (0xEDB88320U & (0U - (crc & 1U)));
   }
   return ~crc;
+}
+std::uint32_t get_u32(const char* bytes) {
+  std::uint32_t value = 0;
+  for (int i = 0; i < 4; ++i)
+    value |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i])) << (i * 8);
+  return value;
+}
+// True if an intact COMMIT frame starts anywhere in these bytes. COMMIT is
+// written only after everything before it is durable, so damage in front of
+// one is real corruption, while damage with none behind it is a write that a
+// crash or power cut interrupted.
+bool contains_commit_frame(const std::string& bytes) {
+  static const std::string kStart = "C \"";
+  for (auto at = bytes.find(kStart, 4); at != std::string::npos; at = bytes.find(kStart, at + 1)) {
+    const std::size_t length = get_u32(bytes.data() + at - 4);
+    if (length > kMaxFrame || length > bytes.size() - at || bytes.size() - at - length < 4) continue;
+    if (get_u32(bytes.data() + at + length) == crc32(bytes.substr(at, length))) return true;
+  }
+  return false;
 }
 void put_u32(std::ostream& out, std::uint32_t value) {
   for (int i = 0; i < 4; ++i) out.put(static_cast<char>((value >> (i * 8)) & 0xFFU));
@@ -220,7 +245,7 @@ bool decode_checkpoint_header(
 bool atomic_replace_file(const std::string& source,
                          const std::string& destination) {
 #ifdef _WIN32
-  return MoveFileExA(source.c_str(), destination.c_str(),
+  return MoveFileExW(native_path(source).c_str(), native_path(destination).c_str(),
       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 #else
   return ::rename(source.c_str(), destination.c_str()) == 0;
@@ -229,7 +254,7 @@ bool atomic_replace_file(const std::string& source,
 bool copy_file_durable(const std::string& source,
                        const std::string& destination) {
   std::error_code ec;
-  std::filesystem::copy_file(source, destination,
+  std::filesystem::copy_file(native_path(source), native_path(destination),
       std::filesystem::copy_options::overwrite_existing, ec);
   return !ec && sync_file_to_stable_storage(destination);
 }
@@ -253,7 +278,7 @@ EventJournal::~EventJournal() { release_writer_lock(); }
 bool EventJournal::acquire_writer_lock() {
   const auto lock_path = path_ + ".lock";
 #ifdef _WIN32
-  HANDLE handle = CreateFileA(lock_path.c_str(), GENERIC_READ | GENERIC_WRITE,
+  HANDLE handle = CreateFileW(native_path(lock_path).c_str(), GENERIC_READ | GENERIC_WRITE,
       0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (handle == INVALID_HANDLE_VALUE) {
     last_error_ = GetLastError() == ERROR_SHARING_VIOLATION
@@ -290,12 +315,12 @@ bool EventJournal::open() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (opened_) return true;
   std::error_code ec;
-  const auto parent = std::filesystem::path(path_).parent_path();
+  const auto parent = native_path(path_).parent_path();
   if (!parent.empty()) std::filesystem::create_directories(parent, ec);
   if (ec) { last_error_ = "JOURNAL_DIRECTORY_ERROR"; return false; }
   if (lock_handle_ == -1 && !acquire_writer_lock()) return false;
-  if (!std::filesystem::exists(path_)) {
-    std::ofstream create(path_, std::ios::binary | std::ios::out);
+  if (!std::filesystem::exists(native_path(path_))) {
+    std::ofstream create(native_path(path_), std::ios::binary | std::ios::out);
     if (!create) { last_error_ = "JOURNAL_CREATE_ERROR"; release_writer_lock(); return false; }
     create.write(kMagic, static_cast<std::streamsize>(sizeof(kMagic) - 1));
     create.flush();
@@ -310,7 +335,7 @@ bool EventJournal::open() {
   return true;
 }
 
-bool EventJournal::append_frame(const std::string& payload) {
+bool EventJournal::append_frame(const std::string& payload, bool sync) {
   if (payload.size() > kMaxFrame) { last_error_ = "JOURNAL_FRAME_TOO_LARGE"; return false; }
   if (append_frame_gate_) {
     try {
@@ -323,7 +348,7 @@ bool EventJournal::append_frame(const std::string& payload) {
       return false;
     }
   }
-  std::ofstream out(path_, std::ios::binary | std::ios::app);
+  std::ofstream out(native_path(path_), std::ios::binary | std::ios::app);
   if (!out) { last_error_ = "JOURNAL_OPEN_APPEND_ERROR"; return false; }
   put_u32(out, static_cast<std::uint32_t>(payload.size()));
   out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
@@ -342,7 +367,7 @@ bool EventJournal::append_frame(const std::string& payload) {
       return false;
     }
   }
-  if (!sync_file_to_stable_storage(path_)) {
+  if (sync && !sync_file_to_stable_storage(path_)) {
     last_error_ = "JOURNAL_SYNC_ERROR";
     return false;
   }
@@ -360,7 +385,7 @@ bool EventJournal::recover() {
   retained_payload_bytes_ = 0;
   identity_memory_bytes_ = 0;
   events_.clear(); idempotency_.clear(); transaction_ids_.clear(); event_ids_.clear();
-  std::ifstream in(path_, std::ios::binary);
+  std::ifstream in(native_path(path_), std::ios::binary);
   if (!in) { last_error_ = "JOURNAL_OPEN_READ_ERROR"; return false; }
   std::array<char, sizeof(kMagic) - 1> magic{};
   in.read(magic.data(), static_cast<std::streamsize>(magic.size()));
@@ -380,6 +405,7 @@ bool EventJournal::recover() {
   std::map<std::string, Pending> pending;
   bool truncated_tail = false;
   std::streamoff truncate_at = 0;
+  std::string damage;
   for (;;) {
     const auto frame_start = in.tellg();
     char length_bytes[4]{};
@@ -389,15 +415,15 @@ bool EventJournal::recover() {
     if (length_read != 4) {
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
-    const auto b0 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[0]));
-    const auto b1 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[1]));
-    const auto b2 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[2]));
-    const auto b3 = static_cast<std::uint32_t>(static_cast<unsigned char>(length_bytes[3]));
-    const std::uint32_t length = b0 | (b1 << 8U) | (b2 << 16U) | (b3 << 24U);
-    if (length > kMaxFrame) { last_error_ = "JOURNAL_FRAME_LENGTH_INVALID"; return false; }
+    const std::uint32_t length = get_u32(length_bytes);
+    if (length == 0 || length > kMaxFrame) {  // zero: space the crash left unwritten
+      damage = "JOURNAL_FRAME_LENGTH_INVALID";
+      truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
+    }
     std::string payload(length, '\0');
     in.read(payload.data(), static_cast<std::streamsize>(length));
     if (in.gcount() != static_cast<std::streamsize>(length)) {
+      damage = "JOURNAL_FRAME_LENGTH_INVALID";
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
     char crc_bytes[4]{};
@@ -405,14 +431,9 @@ bool EventJournal::recover() {
     if (in.gcount() != 4) {
       truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
-    const auto c0 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[0]));
-    const auto c1 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[1]));
-    const auto c2 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[2]));
-    const auto c3 = static_cast<std::uint32_t>(static_cast<unsigned char>(crc_bytes[3]));
-    const std::uint32_t stored_crc = c0 | (c1 << 8U) | (c2 << 16U) | (c3 << 24U);
-    if (stored_crc != crc32(payload)) {
-      last_error_ = "JOURNAL_CHECKSUM_MISMATCH@" + std::to_string(static_cast<long long>(frame_start));
-      return false;
+    if (get_u32(crc_bytes) != crc32(payload)) {
+      damage = "JOURNAL_CHECKSUM_MISMATCH@" + std::to_string(static_cast<long long>(frame_start));
+      truncated_tail = true; truncate_at = static_cast<std::streamoff>(frame_start); break;
     }
     std::istringstream frame(payload);
     char type = 0; frame >> type;
@@ -506,8 +527,22 @@ bool EventJournal::recover() {
     }
   }
   if (!checkpoint_header_seen) {
-    last_error_ = "JOURNAL_CHECKPOINT_HEADER_MISSING";
+    last_error_ = damage.empty() ? "JOURNAL_CHECKPOINT_HEADER_MISSING" : damage;
     return false;
+  }
+  if (!damage.empty()) {
+    in.clear();
+    in.seekg(truncate_at);
+    std::ostringstream rest;
+    rest << in.rdbuf();
+    if (contains_commit_frame(rest.str())) { last_error_ = damage; return false; }
+    // Nothing committed is lost, but keep the removed bytes for inspection.
+    std::ofstream torn(native_path(path_ + ".torn"), std::ios::binary | std::ios::trunc);
+    torn << rest.str();
+    torn.close();
+    if (!torn || !sync_file_to_stable_storage(path_ + ".torn")) {
+      last_error_ = "JOURNAL_TORN_TAIL_SAVE_ERROR"; return false;
+    }
   }
   if (!pending.empty()) {
     for (const auto& item : pending) {
@@ -520,7 +555,7 @@ bool EventJournal::recover() {
   in.close();
   if (truncated_tail) {
     std::error_code ec;
-    std::filesystem::resize_file(path_, static_cast<std::uintmax_t>(truncate_at), ec);
+    std::filesystem::resize_file(native_path(path_), static_cast<std::uintmax_t>(truncate_at), ec);
     if (ec) { last_error_ = "JOURNAL_TAIL_TRUNCATE_ERROR"; return false; }
     if (!sync_file_to_stable_storage(path_)) {
       last_error_ = "JOURNAL_TAIL_SYNC_ERROR"; return false;
@@ -571,11 +606,13 @@ JournalCommitResult EventJournal::commit(const std::string& tx, const std::strin
       (limits_.max_transactions && transaction_ids_.size() >= limits_.max_transactions)) {
     return {false, false, state_version_, "JOURNAL_RESOURCE_LIMIT_EXCEEDED"};
   }
-  if (!append_frame(begin_frame(tx, idem, expected, fingerprint))) {
+  if (!append_frame(begin_frame(tx, idem, expected, fingerprint), false)) {
     opened_ = false; return {false, false, state_version_, last_error_};
   }
-  for (const auto& event : events) {
-    if (!append_frame(event_frame(tx, event))) {
+  // Frames before COMMIT are ignored by recovery, so one barrier after the
+  // last event is enough: it makes all of them durable before COMMIT is written.
+  for (std::size_t i = 0; i < events.size(); ++i) {
+    if (!append_frame(event_frame(tx, events[i]), i + 1 == events.size())) {
       opened_ = false; return {false, false, state_version_, last_error_};
     }
   }
@@ -713,11 +750,11 @@ bool EventJournal::compact_after_checkpoint(
   const std::string backup_temporary = path_ + ".bak.tmp";
   const std::string backup = path_ + ".bak";
   std::error_code ignored;
-  std::filesystem::remove(temporary, ignored);
-  std::filesystem::remove(backup_temporary, ignored);
+  std::filesystem::remove(native_path(temporary), ignored);
+  std::filesystem::remove(native_path(backup_temporary), ignored);
 
   {
-    std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+    std::ofstream out(native_path(temporary), std::ios::binary | std::ios::trunc);
     if (!out) {
       if (error) *error = "JOURNAL_COMPACTION_TEMP_OPEN_FAILED";
       return false;
@@ -729,32 +766,32 @@ bool EventJournal::compact_after_checkpoint(
     out.flush();
     if (!out) {
       out.close();
-      std::filesystem::remove(temporary, ignored);
+      std::filesystem::remove(native_path(temporary), ignored);
       if (error) *error = "JOURNAL_COMPACTION_TEMP_WRITE_FAILED";
       return false;
     }
   }
   if (!sync_file_to_stable_storage(temporary)) {
-    std::filesystem::remove(temporary, ignored);
+    std::filesystem::remove(native_path(temporary), ignored);
     if (error) *error = "JOURNAL_COMPACTION_TEMP_SYNC_FAILED";
     return false;
   }
 
   if (!copy_file_durable(path_, backup_temporary)) {
-    std::filesystem::remove(temporary, ignored);
-    std::filesystem::remove(backup_temporary, ignored);
+    std::filesystem::remove(native_path(temporary), ignored);
+    std::filesystem::remove(native_path(backup_temporary), ignored);
     if (error) *error = "JOURNAL_COMPACTION_BACKUP_COPY_FAILED";
     return false;
   }
   if (!atomic_replace_file(backup_temporary, backup) ||
       !sync_parent_directory(path_)) {
-    std::filesystem::remove(temporary, ignored);
-    std::filesystem::remove(backup_temporary, ignored);
+    std::filesystem::remove(native_path(temporary), ignored);
+    std::filesystem::remove(native_path(backup_temporary), ignored);
     if (error) *error = "JOURNAL_COMPACTION_BACKUP_SYNC_FAILED";
     return false;
   }
   if (!atomic_replace_file(temporary, path_)) {
-    std::filesystem::remove(temporary, ignored);
+    std::filesystem::remove(native_path(temporary), ignored);
     if (error) *error = "JOURNAL_COMPACTION_REPLACE_FAILED";
     return false;
   }

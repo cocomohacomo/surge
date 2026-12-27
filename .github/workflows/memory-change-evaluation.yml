@@ -1,0 +1,50 @@
+name: SURGE memory change evaluation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "surge_adapter/memory_changes.py"
+      - "tools/evaluate_changed_answers.py"
+      - "tests/fixtures/semantic/memory_changes_ja_v0.1.json"
+      - ".github/workflows/memory-change-evaluation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [qwen3.5-2b, qwen3.5-4b]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build SURGE Core and pinned llama.cpp server
+        run: |
+          python -m pip install -r requirements-dev.txt -r requirements-model-matrix.txt
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target surge_core --parallel 4
+          git init "$RUNNER_TEMP/llama.cpp"
+          git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C "$RUNNER_TEMP/llama.cpp" fetch --depth 1 origin fd4b137e38c9fdb24b3f4fe3bc9e5fcc3c8f0002
+          git -C "$RUNNER_TEMP/llama.cpp" checkout --detach FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/llama.cpp/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON
+          cmake --build "$RUNNER_TEMP/llama.cpp/build" --target llama-server --parallel 4
+      - name: Compare answers with and without marks
+        env:
+          LLAMA_SERVER: ${{ runner.temp }}/llama.cpp/build/bin/llama-server
+        run: |
+          lscpu | grep "Model name"
+          python tools/evaluate_memory_changes.py
+          python tools/evaluate_changed_answers.py memory-changes.json --model "${{ matrix.model }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: memory-changes-${{ matrix.model }}
+          path: memory-changes.json
+          if-no-files-found: error

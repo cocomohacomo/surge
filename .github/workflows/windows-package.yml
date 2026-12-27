@@ -1,0 +1,114 @@
+name: SURGE Windows package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "CMakeLists.txt"
+      - "pyproject.toml"
+      - "include/**"
+      - "src/**"
+      - "surge_adapter/**"
+      - "docs/WINDOWS_QUICKSTART.md"
+      - "tools/build_windows_package.py"
+      - ".github/workflows/windows-package.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surge-windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Build the wheel and the portable zip
+        shell: pwsh
+        run: |
+          python -m pip install build
+          python -m build --wheel
+          python tools/build_windows_package.py (Get-Item dist\*.whl).FullName dist\SURGE-windows-x64.zip
+          Get-ChildItem dist | Select-Object Name, Length
+      - name: Python tests against the installed wheel
+        shell: pwsh
+        run: |
+          python -m pip install (Get-Item dist\*.whl).FullName
+          Remove-Item -Recurse surge_adapter   # the tests must not see the source copy
+          python -m unittest tests.test_local_runtime tests.test_long_term_memory tests.test_memory_changes -v
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: SURGE-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  use:
+    # A separate machine, no checkout and no developer tools on PATH.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: SURGE-windows-x64
+          path: package
+      - name: Follow the quickstart as a user with a Japanese name
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $user = "$env:RUNNER_TEMP\山田 太郎"
+          New-Item -ItemType Directory $user | Out-Null
+          Expand-Archive package\SURGE-windows-x64.zip $user
+          $env:USERPROFILE = $user
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Set-Location $user
+          $surge = "$user\SURGE\surge-memory.cmd"
+          function Surge { & $surge @args; if ($LASTEXITCODE) { throw "surge-memory $args failed" } }
+          & $surge doctor
+          Surge setup
+          Surge doctor
+          Surge add "経費精算の締め日は毎月25日"
+          Surge add "新しい複合機の保守窓口は内線4182"
+          # Captured output would use the PC's code page, so ask Python for UTF-8.
+          $answer = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli ask "複合機が壊れたときの内線番号は?" | Out-String
+          $answer
+          $parts = $answer -split "参照したメモ"
+          if ($parts.Count -ne 2 -or $parts[0] -notmatch "4182") { throw "wrong answer" }
+          if (-not (Test-Path "$user\.surge\memory.journal")) { throw "notes were stored elsewhere" }
+          Surge add --date 2026-04-01 "営業会議は火曜日の10時から。"
+          Surge add --date 2026-06-01 "営業会議は水曜日に変更になった。"
+          $changes = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli changes | Out-String
+          $changes
+          if ($changes -notmatch "火曜日.*水曜日") { throw "the change was not reported" }
+          $answer = & "$user\SURGE\python\python.exe" -X utf8 -m surge_adapter.memory_cli ask "営業会議は何曜日?" | Out-String
+          $answer
+          if (($answer -split "参照したメモ")[0] -notmatch "水曜") { throw "answered with the old value" }
+          $runtime = Get-Process llama-server | ForEach-Object { $_.Modules } | Where-Object ModuleName -eq "MSVCP140.dll"
+          $runtime | Select-Object FileName
+          if (-not $runtime -or ($runtime.FileName -notlike "$user*")) { throw "not using the bundled runtime" }
+          Surge bench --output "$user\surge-bench.json"
+          Surge stop
+          if (Get-Process llama-server -ErrorAction SilentlyContinue) { throw "servers still running" }
+          $prompt = "surge-memory search --lexical 4182`r`nexit" | & "$user\SURGE\start.cmd" | Out-String
+          if ($LASTEXITCODE -or $prompt -notmatch "\[\d{4}-\d\d-\d\d\].*4182") { $prompt; throw "start.cmd failed" }
+          # This machine has 16 GB, so everything above used the 4B model. Try the other choice too.
+          Surge stop
+          $env:SURGE_CHAT_MODEL = "2B"
+          Surge setup
+          Surge bench --output "$user\surge-bench-2B.json"
+          Surge stop
+          $models = "surge-bench.json", "surge-bench-2B.json" | ForEach-Object { (Get-Content "$user\$_" -Encoding utf8 | ConvertFrom-Json).chat_model }
+          if ("$models" -ne "Qwen3.5-4B-Q4_K_M.gguf Qwen3.5-2B-Q4_K_M.gguf") { throw "unexpected models: $models" }
+          Copy-Item "$user\surge-bench*.json" $env:GITHUB_WORKSPACE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: surge-bench-windows-ci
+          path: surge-bench*.json
+          if-no-files-found: error

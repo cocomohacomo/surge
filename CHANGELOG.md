@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- Ship the native Core and schemas inside the Python wheel, and build a portable Windows zip that needs no compiler, installer or administrator rights.
+- `surge-memory setup` downloads pinned models and llama.cpp; `search` and `ask` start them when needed. The chat model is Qwen3.5-4B on PCs with 16 GB of memory or more and Qwen3.5-2B otherwise; `SURGE_CHAT_MODEL` overrides it. Add `doctor`, `start`, `stop` and `bench`.
+- `surge-memory add` and `changes` report notes whose value changed or conflicts, and `ask` passes the current value to the model and warns about open conflicts.
+- Journal paths are UTF-8 on Windows too, so notes work under a Japanese user folder. C++ callers must pass UTF-8, not the ANSI code page.
+- A journal commit waits for the disk twice instead of once per event. Recovery removes a tail torn by a power cut only when no COMMIT follows it, and keeps the removed bytes in `<journal>.torn`.
+- Retrieval renders only the requested page, which makes opening a large memory several times faster.
+
 ## [0.9.14] - 2026-11-16
 
 - Add a Japanese-first streaming text runtime with replaceable Recognizer protocol.

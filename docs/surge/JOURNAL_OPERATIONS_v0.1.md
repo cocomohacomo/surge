@@ -6,7 +6,7 @@ EventJournal remains a single-writer append-only journal. The writer lock is an 
 
 - POSIX: C++ and Python acquire an exclusive non-blocking `flock(LOCK_EX | LOCK_NB)` on the same sidecar inode.
 - Windows: C++ and Python both open the sidecar with `CreateFile` / `CreateFileW` and share mode zero. This is the same Windows sharing-exclusion mechanism. Python must not use `msvcrt.locking` here because byte-range locks are a separate lock namespace and do not exclude the C++ writer.
-- POSIX appends are followed by `fsync`; Windows appends are followed by `FlushFileBuffers`.
+- Each commit is synchronized twice, after its last EVENT frame and after COMMIT: `fsync` on POSIX, `FlushFileBuffers` on Windows.
 - Header creation syncs the journal file and parent directory where supported. Windows currently syncs the file but does not claim portable parent-directory durability.
 - Recovery tail truncation is synced before the journal is considered recovered.
 

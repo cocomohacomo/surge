@@ -1,5 +1,6 @@
 #include "surge/event_journal.hpp"
 
+#include <filesystem>
 #include <iostream>
 
 int main(int argc, char** argv) {
@@ -8,7 +9,7 @@ int main(int argc, char** argv) {
     return 64;
   }
 
-  surge::EventJournal journal(argv[1]);
+  surge::EventJournal journal(std::filesystem::path(argv[1]).u8string());
   if (!journal.open()) {
     std::cerr << journal.last_error() << "\n";
     return 2;
