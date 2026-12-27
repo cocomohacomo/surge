@@ -35,20 +35,23 @@ class ScriptedModel:
         return reply(user) if callable(reply) else reply
 
 
-def plan(question, *keywords, mode="latest", done=False):
-    return {"done": done, "question": question, "keywords": list(keywords) or ["x"], "mode": mode}
+def plan(*steps):
+    return {"steps": [{"ask": ask, "pick": pick} for ask, pick in steps]}
 
 
 def read(**values):
-    """Pick the values whose text appears on a numbered record line of the prompt."""
+    """Reply with the value whose cue appears on each numbered record of the prompt."""
     def reply(user):
-        findings = []
-        for text in user.splitlines():
+        result = {}
+        for text in user.splitlines()[:-1]:
             number, _, rest = text.partition(". ")
-            findings += [{"no": int(number), "value": v} for k, v in values.items()
-                         if number.isdigit() and k in rest]
-        return {"findings": findings}
+            result[number] = next((v for cue, v in values.items() if cue in rest), "なし")
+        return result
     return reply
+
+
+HOP = plan(("「倉庫」の責任者は誰か", "最新"), ("＜1＞の内線番号", "最新"))
+LEAD = read(佐藤さんに="佐藤さん", 引き継ぐ="鈴木さん")
 
 
 class ThoughtLoopTests(unittest.TestCase):
@@ -66,32 +69,31 @@ class ThoughtLoopTests(unittest.TestCase):
         _, memory = self.open()
         self.assertEqual(memory.add_records(RECORDS), 5)
         self.assertEqual(memory.add_records(RECORDS), 0)
-        model = ScriptedModel(
-            plan("「倉庫」の責任者は誰か", "責任者"), read(佐藤さんに="佐藤さん", 引き継ぐ="鈴木さん"),
-            plan("鈴木さんの内線番号", "内線"), read(鈴木さんの内線="2222"),
-            plan("", done=True), {"found": True, "answer": "2222"})
+        model = ScriptedModel(HOP, LEAD, read(鈴木さんの内線="2222"))
         result = ThoughtLoop(model, memory).run("「倉庫」の責任者の内線は?")
         self.assertEqual((result["answer"], result["reused"]), ("2222", False))
-        self.assertIn("佐藤さん（古い値）", model.prompts[2])
-        self.assertIn("鈴木さん（現在の値）", model.prompts[2])
         steps = memory.steps(result["run"])
-        self.assertEqual([f["current"] for f in memory.findings(steps[0]["id"])], [False, True])
+        self.assertEqual(steps[1]["ask"], "鈴木さんの内線番号")
+        self.assertEqual([(f["value"], f["current"]) for f in memory.findings(steps[0]["id"])],
+                         [("佐藤さん", False), ("鈴木さん", True)])
+
+    def test_first_value_ignores_later_changes(self):
+        _, memory = self.open()
+        memory.add_records(RECORDS)
+        model = ScriptedModel(plan(("「倉庫」の責任者は誰か", "最初")), LEAD)
+        self.assertEqual(ThoughtLoop(model, memory).run("最初の責任者は?")["answer"], "佐藤さん")
 
     def test_interrupted_run_resumes_after_reopen_without_repeating_calls(self):
         core, memory = self.open()
         memory.add_records(RECORDS)
-        broken = ScriptedModel(plan("「倉庫」の責任者は誰か", "責任者"),
-                               read(佐藤さんに="佐藤さん", 引き継ぐ="鈴木さん"),
-                               plan("鈴木さんの内線番号", "内線"), ConnectionError("power off"))
+        broken = ScriptedModel(HOP, LEAD, ConnectionError("power off"))
         with self.assertRaises(ConnectionError):
             ThoughtLoop(broken, memory).run("内線は?")
         core.close()
 
         core, memory = self.open()
-        rest = ScriptedModel(read(鈴木さんの内線="2222"), plan("", done=True),
-                             {"found": True, "answer": "2222"})
+        rest = ScriptedModel(read(鈴木さんの内線="2222"))
         self.assertEqual(ThoughtLoop(rest, memory).run("内線は?")["answer"], "2222")
-        self.assertEqual(rest.replies, [])
         core.close()
 
         _, memory = self.open()
@@ -100,29 +102,36 @@ class ThoughtLoopTests(unittest.TestCase):
         memory.add_records([{"date": "2026-04-01", "text": "鈴木さんの内線番号は3333。"}])
         self.assertNotEqual(memory.run_id("内線は?"), again["run"])
 
-    def test_invented_values_are_dropped_and_nothing_found_needs_no_answer_call(self):
+    def test_invented_values_are_dropped(self):
         _, memory = self.open()
         memory.add_records(RECORDS)
-        model = ScriptedModel(plan("佐藤さんの内線番号", "内線"), read(佐藤さんの内線="9999"),
-                              plan("", done=True))
+        model = ScriptedModel(plan(("佐藤さんの内線番号", "最新")), read(佐藤さんの内線="9999"))
         self.assertFalse(ThoughtLoop(model, memory).run("佐藤さんの内線は?")["found"])
 
-    def test_all_mode_reads_past_one_batch_and_tallies_in_code(self):
+    def test_counting_and_adding_read_past_one_batch(self):
         _, memory = self.open()
         memory.add_records([{"date": f"2026-05-{d:02d}", "text": f"佐藤さんが出張。交通費{d}00円。"}
                             for d in range(1, 13)])
+
         def amounts(user):
-            return {"findings": [{"no": int(t.split(".")[0]), "value": t.split("交通費")[1].rstrip("。")}
-                                 for t in user.splitlines() if "交通費" in t and t[0].isdigit()]}
-        model = ScriptedModel(plan("佐藤さんの交通費", "出張", mode="all"), amounts, amounts,
-                              plan("", done=True), {"found": True, "answer": "7800円"})
-        ThoughtLoop(model, memory).run("合計は?")
-        self.assertIn("件数: 12件、合計: 7800円", model.prompts[-1])
+            return {t.split(".")[0]: t.split("交通費")[1].rstrip("。") for t in user.splitlines()[:-1]}
+        for pick, expected in (("合計", "7800円"), ("件数", "12件")):
+            model = ScriptedModel(plan(("佐藤さんの交通費", pick)), amounts, amounts)
+            self.assertEqual(ThoughtLoop(model, memory).run(pick)["answer"], expected)
+
+    def test_open_ended_list_is_worded_by_the_model(self):
+        _, memory = self.open()
+        memory.add_records(RECORDS)
+        model = ScriptedModel(plan(("「倉庫」の責任者は誰か", "一覧")), LEAD,
+                              {"found": True, "answer": "佐藤さんから鈴木さんに交代"})
+        ThoughtLoop(model, memory).run("経緯は?")
+        self.assertIn("- [2026-01-10] 佐藤さん\n- [2026-03-10] 鈴木さん", model.prompts[-1])
 
     def test_total_refuses_mixed_or_ambiguous_values(self):
         self.assertEqual(total(["12,000円", "交通費500円"]), "12500円")
         self.assertEqual(total(["1.5万円", "5千円"]), "20000円")
         self.assertIsNone(total(["3件", "500円"]))
+        self.assertEqual(total(["交通費は5,900円だった。", "100"]), "6000円")
         self.assertIsNone(total(["1月2日"]))
         self.assertIsNone(total([]))
 

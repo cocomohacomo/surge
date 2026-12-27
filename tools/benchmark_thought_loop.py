@@ -41,22 +41,18 @@ MODELS = {
 METHODS = {
     "tail": {"context": 4096, "window": 3600},      # newest records only
     "search": {"context": 4096, "window": 3600},    # best matches, one call
-    "loop_plain": {"context": 4096},                # loop, notes without SURGE status or tally
+    "loop_plain": {"context": 4096},                # loop, but the model settles the answer
     "loop_surge": {"context": 4096},
     "full": {"context": 32768, "window": None},     # everything in one long prompt
 }
 
 
 class PlainNotesLoop(ThoughtLoop):
-    """Ablation: the same calls, but the model sees bare notes and resolves them itself."""
+    """Ablation: the same steps, but the model settles the answer from the notes by itself."""
 
-    def _notes(self, steps):
-        blocks = []
-        for step in steps:
-            found = self.memory.findings(step["id"])
-            blocks.append("\n".join([f"■ {step['question']}"] + (
-                [f"- [{f['date']}] {f['value']}" for f in found] or ["- 該当するメモは見つかりませんでした"])))
-        return "\n".join(blocks)
+    def _answer(self, question, steps, values):
+        return self.model.complete(
+            ANSWER_SYSTEM, f"情報:\n{self.notes(steps)}\n\n質問: {question}", ANSWER_SCHEMA, 200)
 
 
 def line(record):
@@ -165,7 +161,7 @@ def answer_all(model, method, split, seed):
             seconds = time.perf_counter() - started
             if loop:
                 run = memory.run_id(case["question"])
-                trace = [{**{k: s[k] for k in ("question", "keywords", "mode")}, "findings": [
+                trace = [{"ask": s["ask"], "pick": s["pick"], "findings": [
                     f"{f['date']} {f['value']}{'' if f['current'] else ' (old)'}"
                     for f in memory.findings(s["id"])]} for s in memory.steps(run)]
             calls = model.calls[first:]
@@ -175,7 +171,7 @@ def answer_all(model, method, split, seed):
                    "prompt_tokens": sum(c.get("prompt_n", 0) + c.get("cache_n", 0) for c in calls),
                    "evaluated_tokens": sum(c.get("prompt_n", 0) for c in calls),
                    "generated_tokens": sum(c.get("predicted_n", 0) for c in calls),
-                   "trace": trace, "error": error}
+                   "trace": trace, "replies": [c["reply"] for c in calls] if loop else None, "error": error}
 
 
 def run(name, method, split, seeds, output):

@@ -18,7 +18,8 @@ from typing import Any
 from surge_adapter.context_retrieval import ContextRetriever
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
-MODES = ("latest", "history", "all")
+# How the findings of one step become its answer.
+LATEST, FIRST, COUNT, SUM, LIST = PICKS = ("最新", "最初", "件数", "合計", "一覧")
 
 
 def normalize(text: str) -> str:
@@ -63,11 +64,13 @@ class BigramIndex:
 
 
 class ThoughtMemory:
-    def __init__(self, core: SemanticCoreBridge):
+    """`index` is any object with add(key, text) and rank(query) -> keys, best first."""
+
+    def __init__(self, core: SemanticCoreBridge, index: Any = None):
         self._core = core
         self._retriever = ContextRetriever(core)
         self.records: dict[str, dict[str, str]] = {}
-        self._index = BigramIndex()
+        self._index = index if index is not None else BigramIndex()
         for item in self._retriever.search_all("*", kinds=["EVIDENCE"])["items"]:
             if item["id"].startswith("record/"):
                 self._remember(item["id"], json.loads(item["content"]))
@@ -116,44 +119,48 @@ class ThoughtMemory:
         items = self._retriever.search_all(prefix, kinds=[kind])["items"]
         return sorted((i for i in items if i["id"].startswith(prefix)), key=lambda i: i["id"])
 
+    def plan(self, run: str) -> list[dict[str, str]] | None:
+        found = [q for q in self._nodes(run, "QUESTION") if q["id"] == run]
+        return json.loads(found[0]["content"])["plan"] if found else None
+
+    def add_plan(self, run: str, question: str, plan: list[dict[str, str]]) -> None:
+        self._commit(run, [{"id": run, "kind": "QUESTION", "content": json.dumps(
+            {"question": question, "plan": plan}, ensure_ascii=False)}])
+
     def steps(self, run: str) -> list[dict[str, Any]]:
         status = {a["id"]: a["status"] for a in self._nodes(run + "/step/", "QUESTION_ASPECT")}
         return [{"id": q["id"], "read": status.get(q["id"] + "/aspect") == "RESOLVED",
                  **json.loads(q["content"])} for q in self._nodes(run + "/step/", "QUESTION")]
 
-    def add_step(self, run: str, number: int, step: dict[str, Any]) -> str:
-        if step["mode"] not in MODES:
-            raise ValueError("THOUGHT_MODE_INVALID")
-        key = f"{run}/step/{number:02d}"
+    def add_step(self, run: str, number: int, ask: str, pick: str) -> dict[str, Any]:
+        if pick not in PICKS:
+            raise ValueError("THOUGHT_PICK_INVALID")
+        key, step = f"{run}/step/{number:02d}", {"ask": ask, "pick": pick}
         self._commit(key, [
             {"id": key, "kind": "QUESTION", "content": json.dumps(step, ensure_ascii=False)},
-            {"id": key + "/aspect", "kind": "QUESTION_ASPECT", "content": step["question"],
-             "references": [key]},
-            {"id": key + "/topic", "kind": "CLUSTER", "content": step["question"]}])
-        return key
+            {"id": key + "/aspect", "kind": "QUESTION_ASPECT", "content": ask, "references": [key]},
+            {"id": key + "/topic", "kind": "CLUSTER", "content": ask}],
+            [{"id": key + "/part", "kind": "CONTAINS", "from": run, "to": key}])
+        return {"id": key, "read": False, **step}
 
-    def add_findings(self, step: str, findings: list[dict[str, str]]) -> None:
+    def add_findings(self, step: dict[str, Any], findings: list[dict[str, str]]) -> None:
         """Commit one CLAIM per finding, then close the step.
 
-        In "latest" mode the newest finding supersedes every older one, so the
-        Core, not the model, decides which value is current.
+        When the step wants the latest value, the newest finding supersedes the
+        older ones, so the Core, not the model, holds which value is current.
         """
-        mode = next(s["mode"] for s in self.steps(step.rsplit("/step/", 1)[0]) if s["id"] == step)
-        ordered = sorted(findings, key=lambda f: f["record"])
-        nodes, relations = [], []
-        for number, finding in enumerate(ordered):
-            claim = f"{step}/claim/{number:03d}"
+        key, nodes, relations = step["id"], [], []
+        for number, finding in enumerate(sorted(findings, key=lambda f: f["record"])):
+            claim = f"{key}/claim/{number:03d}"
             nodes.append({"id": claim, "kind": "CLAIM", "references": [finding["record"]],
                           "content": json.dumps({"value": finding["value"]}, ensure_ascii=False)})
-            relations.append({"id": claim + "/about", "kind": "ABOUT",
-                              "from": claim, "to": step + "/topic"})
-        if mode == "latest":
-            for number in range(len(ordered) - 1):
-                relations.append({"id": f"{step}/supersedes/{number:03d}", "kind": "SUPERSEDES",
-                                  "from": nodes[-1]["id"], "to": nodes[number]["id"]})
-        if nodes and not self.findings(step):  # a crash may have left them committed
-            self._commit(step + "/findings", nodes, relations)
-        self._core.set_question_aspect_status(step + "/aspect", "RESOLVED")
+            relations.append({"id": claim + "/about", "kind": "ABOUT", "from": claim, "to": key + "/topic"})
+        if step["pick"] == LATEST:
+            relations += [{"id": f"{key}/supersedes/{n:03d}", "kind": "SUPERSEDES",
+                           "from": nodes[-1]["id"], "to": old["id"]} for n, old in enumerate(nodes[:-1])]
+        if nodes and not self.findings(key):  # a crash may have left them committed
+            self._commit(key + "/findings", nodes, relations)
+        self._core.set_question_aspect_status(key + "/aspect", "RESOLVED")
 
     def findings(self, step: str) -> list[dict[str, Any]]:
         """Oldest first, each with its source record and Core claim status."""

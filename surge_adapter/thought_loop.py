@@ -1,8 +1,9 @@
 """Answer a question over records that do not fit in a small LLM's context.
 
-The code owns the loop. The model only makes narrow choices, each in one short
-call: what to look up next, what a handful of records say about it, and how to
-word the answer. SURGE holds everything in between.
+The code owns the loop. The model makes only narrow choices, each in one short
+call: how to split the question, and what each of a handful of records says
+about one part. SURGE holds everything in between, and picking the latest value,
+counting and adding up are done by the Core and by code, not by the model.
 """
 from __future__ import annotations
 
@@ -13,9 +14,11 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from surge_adapter.thought_memory import MODES, ThoughtMemory, normalize
+from surge_adapter.thought_memory import (
+    COUNT, FIRST, LATEST, LIST, PICKS, SUM, ThoughtMemory, normalize)
 
 NOT_FOUND = {"found": False, "answer": "記録にありません"}
+NONE = "なし"
 
 ANSWER_SYSTEM = (
     "あなたは業務メモをもとに質問に答える係です。渡された情報だけを根拠にします。"
@@ -26,29 +29,43 @@ ANSWER_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["found", "answer"],
     "properties": {"found": {"type": "boolean"}, "answer": {"type": "string", "maxLength": 200}}}
 
-PLAN_SYSTEM = (
-    "あなたは業務メモを調べる計画を立てる係です。質問に答えるために、次に調べることを1つだけ決めます。\n"
-    "- question: 次に調べること。人名や案件名を省略せずに書く。\n"
-    "- keywords: メモの検索に使う言葉。固有名詞と、言い換えも含める。\n"
-    "- mode: latest=今の値を1つ知りたい / history=最初の値や変更の経緯を知りたい / "
-    "all=件数や合計のために当てはまるものを全部集めたい\n"
-    "質問に別の質問の答えが必要なときは、先に必要なほうを調べます。"
-    "例:「A案件の担当者の電話番号は?」なら、先に「A案件の担当者は誰か」を調べ、次に「(その人)の電話番号」を調べます。\n"
-    "調査済みの内容だけで質問に答えられるなら done を true にします。")
-PLAN_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["done", "question", "keywords", "mode"],
-    "properties": {
-        "done": {"type": "boolean"},
-        "question": {"type": "string", "maxLength": 80},
-        "keywords": {"type": "array", "minItems": 1, "maxItems": 5,
-                     "items": {"type": "string", "maxLength": 20}},
-        "mode": {"enum": list(MODES)}}}
+# The examples are about a school on purpose: they show the format, not business vocabulary.
+PLAN_SYSTEM = """質問に答えるために、記録から調べることを順番に並べます。
+ask は調べること、pick は見つかった値の使い方です。
+最新=今の値 最初=変更される前の最初の値 件数=何件・何回あったか 合計=金額などを足す 一覧=その他
+別のことが分からないと調べられない場合だけ2つに分け、1つ目の答えを ＜1＞ と書きます。
 
-READ_SYSTEM = (
-    "あなたは業務メモから答えを抜き出す係です。調べることに直接答えているメモだけを選び、"
-    "no にメモの番号、value に答えの部分をメモの言葉のまま短く書き写します。"
-    "別の案件や別の人のメモ、検討中や見送りになった案は選びません。"
-    "当てはまるメモがなければ findings を空にします。")
+質問: 会報の締め切りはいつですか?
+{"steps":[{"ask":"会報の締め切りはいつか","pick":"最新"}]}
+質問: 花壇の当番は、もともと誰でしたか?
+{"steps":[{"ask":"花壇の当番は誰か","pick":"最初"}]}
+質問: 体育館の雨漏りは今までに何回ありましたか?
+{"steps":[{"ask":"体育館の雨漏り","pick":"件数"}]}
+質問: 図書係の本の購入費は全部でいくらですか?
+{"steps":[{"ask":"図書係の本の購入費はいくらか","pick":"合計"}]}
+質問: 合唱部の今の部長の誕生日はいつですか?
+{"steps":[{"ask":"合唱部の部長は誰か","pick":"最新"},{"ask":"＜1＞の誕生日はいつか","pick":"最新"}]}
+質問: 園芸部の部長はどのクラスですか?
+{"steps":[{"ask":"園芸部の部長は誰か","pick":"最新"},{"ask":"＜1＞のクラスはどこか","pick":"最新"}]}
+質問: 青木さんの住所はどこですか?
+{"steps":[{"ask":"青木さんの住所はどこか","pick":"最新"}]}"""
+PLAN_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["steps"],
+    "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": 3, "items": {
+        "type": "object", "additionalProperties": False, "required": ["ask", "pick"],
+        "properties": {"ask": {"type": "string", "maxLength": 60}, "pick": {"enum": list(PICKS)}}}}}}
+
+READ_SYSTEM = """メモを1件ずつ確認し、「調べること」の答えがそのメモに書かれているかを判定します。
+書かれていれば、答えの部分だけをメモの言葉のまま短く書き写します。
+書かれていない、別の人や別の件の話である、案だけで決まらなかった、のどれかなら「なし」と書きます。
+
+例
+1. [2025-04-02] 合唱部の部長は青木さんになった。
+2. [2025-05-10] 園芸部の部長は石田さん。
+3. [2025-06-01] 合唱部の部長が上野さんに代わった。
+4. [2025-06-20] 合唱部の部長を江口さんにする話が出たが、やめることになった。
+調べること: 合唱部の部長は誰か
+{"1":"青木さん","2":"なし","3":"上野さん","4":"なし"}"""
 
 
 class ChatModel(Protocol):
@@ -76,7 +93,7 @@ class LocalChatModel:
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             reply = json.loads(response.read())
         choice = reply["choices"][0]
-        self.calls.append({"finish": choice["finish_reason"], **reply.get("timings", {})})
+        self.calls.append({"reply": choice["message"]["content"], **reply.get("timings", {})})
         try:
             return json.loads(choice["message"]["content"])
         except json.JSONDecodeError as exc:  # cut off by max_tokens
@@ -84,107 +101,109 @@ class LocalChatModel:
 
 
 def total(values: list[str]) -> str | None:
-    """Sum amounts such as 12,000円 or 3万円 when every value is one amount in one unit."""
+    """Sum amounts such as 12,000円 or 3万円; None unless each value holds one amount in one unit."""
     amounts, units = [], set()
     for value in values:
-        match = re.fullmatch(r"\D*?(\d[\d,]*(?:\.\d+)?)(万|千)?([^\d\s]*)",
-                             unicodedata.normalize("NFKC", value).strip())
-        if not match:
+        found = re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(万|千)?(円|個|件|回|人|時間|分|本|枚|冊|台|日|月|年|[A-Za-z%]+)?",
+                           unicodedata.normalize("NFKC", value))
+        if len(found) != 1:
             return None
-        scale = {"万": 10000, "千": 1000, None: 1}[match[2]]
-        amounts.append(float(match[1].replace(",", "")) * scale)
-        units.add(match[3])
-    if not amounts or len(units) != 1:
+        number, scale, unit = found[0]
+        amounts.append(float(number.replace(",", "")) * {"万": 10000, "千": 1000, "": 1}[scale])
+        units.add(unit)
+    units.discard("")
+    if not amounts or len(units) > 1:
         return None
-    return f"{sum(amounts):,.10g}".replace(",", "") + units.pop()
+    return f"{sum(amounts):.10g}" + "".join(units)
+
+
+def resolve(pick: str, findings: list[dict[str, Any]]) -> str | None:
+    """The answer of one step, or None when the findings do not settle it."""
+    if not findings:
+        return None
+    if pick == LATEST:
+        return next(f["value"] for f in findings if f["current"])
+    if pick == FIRST:
+        return findings[0]["value"]
+    if pick == COUNT:
+        return f"{len(findings)}件"
+    if pick == SUM:
+        return total([f["value"] for f in findings])
+    return "、".join(f["value"] for f in findings)
 
 
 @dataclass
 class ThoughtLoop:
     model: ChatModel
     memory: ThoughtMemory
-    max_steps: int = 3
     batch_records: int = 10
-    max_batches: int = 4  # only "all" steps read past the first batch
+    max_batches: int = 4
 
     def run(self, question: str) -> dict[str, Any]:
         run = self.memory.run_id(question)
         finished = self.memory.answer(run)
         if finished is not None:
             return {**finished, "run": run, "reused": True}
-        while True:
-            steps = self.memory.steps(run)
-            for step in steps:  # normally one, or whatever a crash left open
-                if not step["read"]:
-                    self.memory.add_findings(step["id"], self._read(step))
-            if len(steps) >= self.max_steps:
+        plan = self.memory.plan(run)
+        if plan is None:
+            plan = self.model.complete(PLAN_SYSTEM, f"質問: {question}", PLAN_SCHEMA, 300)["steps"]
+            self.memory.add_plan(run, question, plan)
+        steps, values = self.memory.steps(run), []
+        for number, planned in enumerate(plan):
+            if number < len(steps):
+                step = steps[number]
+            else:
+                ask = re.sub(r"[＜<](\d)[＞>]", lambda m: (values + [m[0]] * 9)[int(m[1]) - 1], planned["ask"])
+                step = self.memory.add_step(run, number, ask, planned["pick"])
+            if not step["read"]:  # new, or left open by a crash
+                self.memory.add_findings(step, self._read(step))
+            value = resolve(step["pick"], self.memory.findings(step["id"]))
+            if value is None:
                 break
-            step = self._plan(question, steps)
-            if step is None:
-                break
-            self.memory.add_step(run, len(steps), step)
-        answer = self._answer(question, self.memory.steps(run))
+            values.append(value)
+        answer = self._answer(question, self.memory.steps(run), values if len(values) == len(plan) else [])
         self.memory.add_answer(run, answer)
         return {**answer, "run": run, "reused": False}
 
-    def _plan(self, question: str, steps: list[dict[str, Any]]) -> dict[str, Any] | None:
-        plan = self.model.complete(
-            PLAN_SYSTEM, f"質問: {question}\n\n調査済み:\n{self._notes(steps) or 'まだ何も調べていません。'}",
-            PLAN_SCHEMA, 200)
-        asked = {normalize(s["question"]) for s in steps}
-        if steps and (plan["done"] or normalize(plan["question"]) in asked):
-            return None
-        return {key: plan[key] for key in ("question", "keywords", "mode")}
-
     def _read(self, step: dict[str, Any]) -> list[dict[str, str]]:
-        ranked = self.memory.search(" ".join([step["question"], *step["keywords"]]))
-        findings: list[dict[str, str]] = []
-        for batch in range(self.max_batches if step["mode"] == "all" else 1):
-            keys = sorted(ranked[batch * self.batch_records:(batch + 1) * self.batch_records])
-            if not keys:
-                break
-            found = self._extract(step["question"], keys)
+        """Read ranked records in batches. One value: stop at the first batch that has it.
+        Counting, adding, listing: stop at the first batch that adds nothing."""
+        ranked, findings = self.memory.search(step["ask"]), []
+        single = step["pick"] in (LATEST, FIRST)
+        for start in range(0, self.batch_records * self.max_batches, self.batch_records):
+            keys = sorted(ranked[start:start + self.batch_records])
+            found = self._extract(step["ask"], keys) if keys else []
             findings += found
-            if not found:
+            if bool(found) == single or not keys or (single and start):
                 break
         return findings
 
-    def _extract(self, question: str, keys: list[str]) -> list[dict[str, str]]:
-        lines = [f"{n}. [{self.memory.records[k]['date']}] {self.memory.records[k]['text']}"
-                 for n, k in enumerate(keys, 1)]
-        schema = {"type": "object", "additionalProperties": False, "required": ["findings"],
-                  "properties": {"findings": {"type": "array", "maxItems": len(keys), "items": {
-                      "type": "object", "additionalProperties": False, "required": ["no", "value"],
-                      "properties": {"no": {"enum": list(range(1, len(keys) + 1))},
-                                     "value": {"type": "string", "maxLength": 60}}}}}}
+    def _extract(self, ask: str, keys: list[str]) -> list[dict[str, str]]:
+        records = [self.memory.records[key] for key in keys]
+        numbers = [str(n) for n in range(1, len(keys) + 1)]
+        schema = {"type": "object", "additionalProperties": False, "required": numbers,
+                  "properties": {n: {"type": "string", "maxLength": 40} for n in numbers}}
         reply = self.model.complete(
-            READ_SYSTEM, "メモ:\n" + "\n".join(lines) + f"\n\n調べること: {question}", schema, 500)
-        kept: dict[str, dict[str, str]] = {}
-        for item in reply["findings"]:
-            key, value = keys[item["no"] - 1], item["value"].strip()
+            READ_SYSTEM, "\n".join(f"{n}. [{r['date']}] {r['text']}" for n, r in zip(numbers, records))
+            + f"\n調べること: {ask}", schema, 500)
+        findings = []
+        for number, key, record in zip(numbers, keys, records):
+            value = reply[number].strip()
             # A value that is not in the record was invented or misattributed.
-            if value and normalize(value) in normalize(self.memory.records[key]["text"]):
-                kept.setdefault(key, {"record": key, "value": value})
-        return list(kept.values())
+            if value and value != NONE and normalize(value) in normalize(record["text"]):
+                findings.append({"record": key, "value": value})
+        return findings
 
-    def _notes(self, steps: list[dict[str, Any]]) -> str:
-        blocks = []
-        for step in steps:
-            findings = self.memory.findings(step["id"])
-            lines = [f"■ {step['question']}"]
-            if not findings:
-                lines.append("- 該当するメモは見つかりませんでした")
-            for item in findings:
-                mark = "" if step["mode"] != "latest" else "（現在の値）" if item["current"] else "（古い値）"
-                lines.append(f"- [{item['date']}] {item['value']}{mark}")
-            if step["mode"] == "all" and findings:
-                amount = total([f["value"] for f in findings])
-                lines.append(f"- 件数: {len(findings)}件" + (f"、合計: {amount}" if amount else ""))
-            blocks.append("\n".join(lines))
-        return "\n".join(blocks)
-
-    def _answer(self, question: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
-        if not any(self.memory.findings(step["id"]) for step in steps):
+    def _answer(self, question: str, steps: list[dict[str, Any]], values: list[str]) -> dict[str, Any]:
+        """Return the settled value as is; only open-ended lists need the model to word them."""
+        findings = self.memory.findings(steps[-1]["id"])
+        if not findings:
             return dict(NOT_FOUND)
+        if values and steps[-1]["pick"] != LIST:
+            return {"found": True, "answer": values[-1]}
         return self.model.complete(
-            ANSWER_SYSTEM, f"情報:\n{self._notes(steps)}\n\n質問: {question}", ANSWER_SCHEMA, 200)
+            ANSWER_SYSTEM, f"情報:\n{self.notes(steps)}\n\n質問: {question}", ANSWER_SCHEMA, 200)
+
+    def notes(self, steps: list[dict[str, Any]]) -> str:
+        return "\n".join("\n".join([f"■ {step['ask']}"] + [
+            f"- [{f['date']}] {f['value']}" for f in self.memory.findings(step["id"])]) for step in steps)
