@@ -6,21 +6,11 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: windows-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - shell: pwsh
-        run: |
-          curl.exe -fsSLo s.zip https://github.com/ggml-org/llama.cpp/releases/download/b13723/llama-b13723-bin-win-cpu-x64.zip
-          curl.exe -fsSLo p.zip https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip
-          Get-FileHash s.zip, p.zip -Algorithm SHA256 | Format-List
-          (Get-FileHash p.zip -Algorithm MD5).Hash
-          Get-Item s.zip, p.zip | Select-Object Name, Length
-          Expand-Archive s.zip s; Expand-Archive p.zip p
-          Get-ChildItem -Recurse s, p | Select-Object FullName, Length | Format-Table -AutoSize -Wrap
-          Get-Content p\*._pth
-          $exe = (Get-ChildItem -Recurse s -Filter llama-server.exe).FullName
-          & $exe --version
-          & $exe --help | Select-String -Context 0,3 "sleep-idle|webui|--alias|--offline|--ui"
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find "**\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
-          Get-ChildItem (Split-Path $exe) -Include *.exe,*.dll -Recurse | Where-Object Name -match "^(llama-server|llama|ggml|ggml-base|ggml-cpu-haswell|libomp.*|mtmd)" | ForEach-Object { $_.Name; & $vs /nologo /dependents $_.FullName | Select-String "\.dll" }
+      - run: |
+          for r in 0258d7a6897ce6c1b93910255c1f88a6b157cbdd 132d6c09877964a9dfa84ac1ffd415b41e943db8 main; do
+            curl -fsSL "https://huggingface.co/keisuke-miyako/ruri-v3-30m-gguf-q8_0/resolve/$r/ruri-v3-30m-Q8_0.gguf" -o f; echo "$r $(stat -c %s f) $(sha256sum f)"
+          done
+          curl -fsSL "https://huggingface.co/api/models/keisuke-miyako/ruri-v3-30m-gguf-q8_0/commits/main"
