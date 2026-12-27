@@ -88,7 +88,7 @@ class EventJournal {
   bool recover();
   bool acquire_writer_lock();
   void release_writer_lock();
-  bool append_frame(const std::string& payload);
+  bool append_frame(const std::string& payload, bool sync = true);
   std::string path_;
   EventJournalLimits limits_{};
   std::size_t retained_payload_bytes_{0};
