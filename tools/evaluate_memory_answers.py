@@ -37,7 +37,6 @@ REPORTED = [("経費の申請はいつまでに出せばいい？", ["経費精�
                                          "経費精算の承認者が課長に変わった。"], ["25日"])]
 EMBEDDING = ("keisuke-miyako/ruri-v3-30m-gguf-q8_0", None)
 CHAT = {"qwen3.5-4b": ("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf"),
-        "gemma-4-e2b": ("unsloth/gemma-4-E2B-it-GGUF", "gemma-4-E2B-it-Q4_K_M.gguf"),
         "qwen3.5-2b": ("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"),
         "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")}
 
@@ -182,7 +181,7 @@ def run(output, model, splits):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output")
-    parser.add_argument("--model", choices=CHAT, default="qwen3.5-2b")
+    parser.add_argument("--model", choices=CHAT, default="qwen3.5-4b")
     parser.add_argument("--splits", nargs="+", choices=("dev", "test", "final"), default=["final"])
     args = parser.parse_args()
     run(args.output, args.model, args.splits)
