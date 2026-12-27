@@ -127,7 +127,7 @@ class ModelServer(BaseHTTPRequestHandler):
         if self.path == "/v1/embeddings":
             rows = [{"index": n, "embedding": vector(t)} for n, t in enumerate(body["input"])]
             return self.reply({"data": rows[::-1]})
-        prompt = body["messages"][1]["content"]
+        prompt = body["messages"][-1]["content"]
         self.prompts.append(prompt)
         value = {"asked": "場所", "note": int("品川" in prompt), "answer": "品川"}
         self.reply({"choices": [{"message": {"content": json.dumps(value)}}]})

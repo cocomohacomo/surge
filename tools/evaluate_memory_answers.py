@@ -34,7 +34,9 @@ REPORTED = [("経費の申請はいつまでに出せばいい？", ["経費精�
             ("経費の申請はいつまでに出せばいい？", ["経費精算の締め日は毎月25日。", "領収書は電子データで提出する。",
                                          "経費精算の承認者が課長に変わった。"], ["25日"])]
 EMBEDDING = ("keisuke-miyako/ruri-v3-30m-gguf-q8_0", None)
-CHAT = {"qwen3.5-2b": ("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"),
+CHAT = {"qwen3.5-4b": ("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf"),
+        "gemma-4-e2b": ("unsloth/gemma-4-E2B-it-GGUF", "gemma-4-E2B-it-Q4_K_M.gguf"),
+        "qwen3.5-2b": ("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"),
         "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")}
 
 
@@ -44,6 +46,7 @@ def load():
     corpus = json.loads((FIXTURES / questions["notes_from"]).read_text(encoding="utf-8"))
     notes = {f"{c['id']}:{n}": text for c in corpus["clusters"] for n, text in enumerate(c["members"], 1)}
     notes.update((case["id"], case["information"]) for case in corpus["cases"])
+    notes.update(questions["extra_notes"])
     return notes, questions["cases"]
 
 
@@ -124,7 +127,7 @@ def run(output, model, splits):
                     "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third)}
         report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision, "peak_rss_mib": peak_rss_mib(embed_pid)}
     with server(*CHAT[model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
-                "--ctx-checkpoints", "1") as (chat_url, chat_pid, revision):
+                "--ctx-checkpoints", "8") as (chat_url, chat_pid, revision):
         report["revision"] = revision
         answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
         for split in splits:
@@ -157,7 +160,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output")
     parser.add_argument("--model", choices=CHAT, default="qwen3.5-2b")
-    parser.add_argument("--splits", nargs="+", choices=("dev", "test"), default=["dev", "test"])
+    parser.add_argument("--splits", nargs="+", choices=("dev", "test", "final"), default=["final"])
     args = parser.parse_args()
     run(args.output, args.model, args.splits)
 

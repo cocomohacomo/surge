@@ -41,6 +41,21 @@ ANSWER_SYSTEM = (
     "言葉が違っても、「車の修理代」と「自動車の整備費」のように意味が同じなら答えとみなします。"
     "話題が近くても、聞かれていること（日付、金額、名前など）そのものが書かれていなければ、note を 0 にします。"
     "次に answer に、そのメモから答えだけを短く書きます。note が 0 なら answer は空にします。")
+# Worked examples steer a small model better than more instructions do.
+ANSWER_EXAMPLES = (
+    (("車の修理代は8万円だった。", "車検は来年の3月。", "駐車場を探している。"),
+     "自動車の整備にいくらかかった？", {"asked": "整備の費用", "note": 1, "answer": "8万円"}),
+    (("町内会の会長が新しく決まった。", "町内会費は年3000円。", "公民館の鍵を借りた。"),
+     "町内会の会長の名前は？", {"asked": "会長の名前", "note": 0, "answer": ""}),
+    (("ピアノの先生が変わった。", "調律は年に一度頼む。", "楽譜は図書室で借りられる。"),
+     "伴奏の本はどこで手に入る？", {"asked": "楽譜がある場所", "note": 3, "answer": "図書室"}),
+    (("犬の餌を変えた。", "犬の散歩は朝にしている。", "動物病院に予約を入れた。"),
+     "犬の体重は何キロ？", {"asked": "犬の体重", "note": 0, "answer": ""}),
+    (("動物病院は日曜が休み。", "犬の餌を変えた。", "猫を預かることになった。"),
+     "ペットの診察は日曜も受けられる？", {"asked": "日曜の診察の有無", "note": 1, "answer": "受けられない（日曜は休み）"}),
+    (("歓迎会の店を予約した。", "歓迎会には12人が来る。", "幹事は交代で務める。"),
+     "歓迎会の会費はいくら？", {"asked": "歓迎会の会費", "note": 0, "answer": ""}),
+)
 
 
 class LocalServerError(RuntimeError):
@@ -249,6 +264,11 @@ class LongTermMemory:
         return [{"id": key, **self.records[key]} for key in self._index.rank(query)[:limit]]
 
 
+def _answer_prompt(question: str, notes: list[dict[str, str]]) -> str:
+    lines = [f"{number}. [{note['date']}] {note['text']}" for number, note in enumerate(notes, 1)]
+    return "メモ:\n" + "\n".join(lines) + f"\n\n質問: {question}"
+
+
 def answer(question: str, notes: list[dict[str, str]],
            base_url: str = "http://127.0.0.1:8080") -> dict[str, Any]:
     """Ask the local chat model, giving it only these notes.
@@ -258,13 +278,17 @@ def answer(question: str, notes: list[dict[str, str]],
     missing = {"found": False, "answer": "", "source": None}
     if not notes:
         return missing
-    lines = [f"{number}. [{note['date']}] {note['text']}" for number, note in enumerate(notes, 1)]
+    messages = [{"role": "system", "content": ANSWER_SYSTEM}]
+    for texts, asked, reply in ANSWER_EXAMPLES:
+        example = [{"date": "2025-04-01", "text": text} for text in texts]
+        messages += [{"role": "user", "content": _answer_prompt(asked, example)},
+                     {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)}]
+    messages.append({"role": "user", "content": _answer_prompt(question, notes)})
     properties = {"asked": {"type": "string", "maxLength": 30},
                   "note": {"enum": list(range(len(notes) + 1))},
                   "answer": {"type": "string", "maxLength": 200}}
     reply = _call(base_url.rstrip("/") + "/v1/chat/completions", {
-        "messages": [{"role": "system", "content": ANSWER_SYSTEM},
-                     {"role": "user", "content": "メモ:\n" + "\n".join(lines) + f"\n\n質問: {question}"}],
+        "messages": messages,
         "temperature": 0, "max_tokens": 250, "cache_prompt": True,
         "chat_template_kwargs": {"enable_thinking": False},
         "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": {
