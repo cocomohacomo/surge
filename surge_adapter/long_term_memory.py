@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from surge_adapter.context_retrieval import ContextRetriever
-from surge_adapter.memory_changes import CONFLICT, Change, ChangeLog, save_changes
+from surge_adapter.memory_changes import CONFLICT, Change, ChangeLog, asks_about, save_changes
 from surge_adapter.packet_ingest import PacketRejected
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
@@ -198,12 +198,6 @@ class BigramIndex:
         return [key for _, key in sorted(scored)]
 
 
-def _word_pairs(text: str) -> set[str]:
-    """Pairs of neighbouring characters inside words, without the hiragana that joins them."""
-    words = re.findall(r"[一-龥々ァ-ヴーA-Za-z0-9]{2,}", unicodedata.normalize("NFKC", text).lower())
-    return {word[n:n + 2] for word in words for n in range(len(word) - 1)}
-
-
 # --- memory ----------------------------------------------------------------
 
 def open_store(path: str | Path, wait: float = 30.0) -> SemanticCoreBridge:
@@ -276,11 +270,9 @@ class LongTermMemory:
         return [{"id": key, **self.records[key]} for key in self._index.rank(query)[:limit]]
 
     def _on_topic(self, notes: list[dict[str, str]], question: str) -> set[str]:
-        """The best note, notes whose subject shares a word with the question, and what these replaced or dispute."""
-        asked, chosen = _word_pairs(question), {note["id"] for note in notes[:1]}
-        for note in notes:
-            if any(asked & _word_pairs(fact.subject) for fact in self.changes.facts.get(note["id"], [])):
-                chosen.add(note["id"])
+        """Notes about something the question names, and what these replaced or dispute."""
+        chosen = {note["id"] for note in notes
+                  if any(asks_about(question, fact) for fact in self.changes.facts.get(note["id"], []))}
         for key in list(chosen):
             chosen |= {fact.record for change in self.changes.about(key) for fact in (change.old, change.new)}
             chosen |= {fact.record for _, earlier in self.changes.earlier(key) for fact in earlier}

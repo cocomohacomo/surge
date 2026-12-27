@@ -16,7 +16,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from evaluate_memory_changes import evaluate, load, related_notes  # noqa: E402
 from surge_adapter.context_retrieval import ContextRetriever  # noqa: E402
 from surge_adapter.long_term_memory import LongTermMemory  # noqa: E402
-from surge_adapter.memory_changes import CONFLICT, UPDATE, ChangeLog, compare, save_changes  # noqa: E402
+from surge_adapter.memory_changes import CONFLICT, UPDATE, ChangeLog, asks_about, compare, read_facts, save_changes  # noqa: E402
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -149,6 +149,20 @@ class StoredChangesTest(unittest.TestCase):
             self.assertEqual(len(memory.with_changes(found, "新商品の価格は?")), 4)
             asked = memory.with_changes([notes[MEETING[0]["text"]], found[0]], "営業の定例は前は何曜日だった?")
             self.assertIn("の前は「火曜日」", asked[-1]["text"])
+
+    def test_a_question_must_name_the_subject(self):
+        for question, text, expected in (
+                ("青葉商事との契約期間は何年？", "保証期間は3年です。", False),
+                ("キャッチコピーは何案？", "キャンプの集合は朝7時。", False),
+                ("田中さんの電話番号は？", "サポート窓口の電話番号は03-1234-5678。", False),
+                ("開発会議はいつ？", "営業会議は火曜日。", False),
+                ("サポートの電話番号は？", "サポート窓口の電話番号は03-1234-5678。", True),
+                ("営業の定例は前は何曜日だった？", "営業会議は火曜日。", True),
+                ("予算はいくら？", "予算は80万円。", True),
+                ("田中さんの内線は？", "田中さんの内線番号は2314。", True)):
+            facts = read_facts("record/x", "2026-01-05", text)
+            self.assertTrue(facts, text)
+            self.assertEqual(any(asks_about(question, f) for f in facts), expected, question)
 
     def test_disputes_are_told_only_when_relevant(self):
         with SemanticCoreBridge(self.store) as core:

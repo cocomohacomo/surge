@@ -491,6 +491,33 @@ def compare(old: Fact, new: Fact) -> str | None:
     return CONFLICT
 
 
+def asks_about(question: str, fact: Fact) -> bool:
+    """Whether a question names what a fact is about, and not merely the same attribute.
+
+    "契約期間は?" is not about 保証期間, and キャッチコピー is not about キャンプ.
+    """
+    question = _nfkc(question)
+    kinds = (ROLE, DEADLINE, NUMBER_HEAD, AMOUNT_HEAD, PLACE_HEAD, re.compile("会議$"))
+    own, before = fact.head, None
+    while own != before:  # 電話番号 -> 電話 -> nothing
+        before = own
+        for kind in kinds:
+            own = kind.sub("", own)
+    names = [name for name in (own, *fact.qualifiers) if len(name) > 1]
+    if not names:
+        return _mentions(question, fact.head)
+    for name in names:
+        name = re.sub(r"(?:さん|様|氏)$", "", name)
+        if name in question:
+            return True
+        # Part of a name is enough when it is a word: two kanji, or three other letters.
+        parts = {name[n:n + size] for size in (2, 3) for n in range(len(name) - size + 1)}
+        if any(part in question for part in parts
+               if re.fullmatch(r"[一-龥々]{2}|[ァ-ヴーA-Za-z\d]{3}", part)):
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class Change:
     kind: str
