@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from evaluate_memory_answers import is_correct, load  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    EmbeddingIndex, LongTermMemory)
+    EmbeddingIndex, LongTermMemory, answer)
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -115,8 +115,8 @@ class ModelServer(BaseHTTPRequestHandler):
             return self.reply({"data": rows[::-1]})
         prompt = body["messages"][1]["content"]
         self.prompts.append(prompt)
-        found = "品川" in prompt
-        self.reply({"choices": [{"message": {"content": json.dumps({"found": found, "answer": "品川"})}}]})
+        value = {"asked": "場所", "note": int("品川" in prompt), "answer": "品川"}
+        self.reply({"choices": [{"message": {"content": json.dumps(value)}}]})
 
     def log_message(self, *args):
         pass
@@ -158,6 +158,10 @@ class MemoryCommandTest(unittest.TestCase):
         self.assertIn("エラー", text)
         self.assertIn("品川", self.command("search", "移転先", "--lexical")[1])
 
+    def test_answer_names_the_note_it_came_from(self):
+        reply = answer("移転先はどこ？", NOTES[:2], self.url)
+        self.assertEqual(reply, {"found": True, "answer": "品川", "source": NOTES[0]})
+
 
 class QuestionFixtureTest(unittest.TestCase):
     def test_answers_come_from_existing_notes(self):
@@ -172,6 +176,7 @@ class QuestionFixtureTest(unittest.TestCase):
         case = {"kind": "wording", "accept": ["3名"]}
         self.assertTrue(is_correct(case, {"found": True, "answer": "３ 名です"}))
         self.assertFalse(is_correct(case, {"found": False, "answer": "3名"}))
+        self.assertTrue(is_correct({**case, "accept": ["12000"]}, {"found": True, "answer": "12,000円"}))
         self.assertTrue(is_correct({"kind": "none", "accept": []}, {"found": False, "answer": ""}))
 
 
