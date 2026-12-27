@@ -9,9 +9,8 @@ from pathlib import Path
 from surge_adapter import local_runtime
 from surge_adapter.local_runtime import LocalRuntimeError
 from surge_adapter.long_term_memory import (
-    BigramIndex, EmbeddingIndex, LocalServerError, LongTermMemory, ServerEmbedder, answer)
+    BigramIndex, EmbeddingIndex, LocalServerError, LongTermMemory, ServerEmbedder, answer, open_store)
 from surge_adapter.packet_ingest import PacketRejected
-from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -77,14 +76,14 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "add":
         lines = (args.file.read_text(encoding="utf-8-sig").splitlines() if args.file else [args.text])
         notes = [{"date": args.date, "text": line} for line in lines if line.strip()]
-        with SemanticCoreBridge(args.store) as core:
+        with open_store(args.store) as core:
             memory = LongTermMemory(core)
             print(f"{memory.add_records(notes)}件を保存しました（合計{len(memory.records)}件）。")
         return 0
     index = BigramIndex() if args.lexical else EmbeddingIndex(
         ServerEmbedder(args.embedding_url or local_runtime.ensure("embedding")), f"{args.store}.vectors.sqlite")
     try:
-        with SemanticCoreBridge(args.store) as core:
+        with open_store(args.store) as core:
             notes = LongTermMemory(core, index).search(args.question, args.limit)
     finally:
         index.close()

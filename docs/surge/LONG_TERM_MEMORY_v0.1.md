@@ -24,7 +24,7 @@ llama-server -m <ruriのgguf> --port 8081 --embeddings --pooling mean -c 2048 -b
 llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8080 --jinja -np 1 -c 4096 --cache-ram 0 --ctx-checkpoints 1
 ```
 
-`-c`、`--cache-ram 0`、`--ctx-checkpoints 1` は必ず指定してください。省略すると、Qwen3.5-2Bで最大約6.3GBまで増えることをCIで確認しています。指定時は約2.0GBでした。
+`-c`、`--cache-ram 0`、`--ctx-checkpoints 1` は必ず指定してください。後の2つを省略すると、Qwen3.5-2Bで最大約6.3GBまで増えることをCIで確認しています。指定時は約2.0GBでした。
 
 ## 使い方
 

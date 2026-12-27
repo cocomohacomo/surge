@@ -14,6 +14,7 @@ import json
 import math
 import re
 import sqlite3
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -24,6 +25,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from surge_adapter.context_retrieval import ContextRetriever
+from surge_adapter.packet_ingest import PacketRejected
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
 COMMIT_NOTES = 500  # the Core limits how many nodes one transaction may hold
@@ -181,6 +183,20 @@ class BigramIndex:
 
 
 # --- memory ----------------------------------------------------------------
+
+def open_store(path: str | Path, wait: float = 30.0) -> SemanticCoreBridge:
+    """Open the journal, waiting while another process is using it."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            return SemanticCoreBridge(path)
+        except PacketRejected as exc:
+            if "JOURNAL_WRITER_LOCKED" not in str(exc):
+                raise
+            if time.monotonic() >= deadline:
+                raise TimeoutError("ほかの処理がメモを使用中です。少し待ってから、もう一度実行してください。") from exc
+        time.sleep(0.05)
+
 
 class LongTermMemory:
     """Dated notes in the Core journal, plus an index over them.
