@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "SURGE contributors" }]
-dependencies = ["jsonschema>=4.20,<5"]
+dependencies = ["jsonschema>=4.20,<5", "rfc3339-validator>=0.1.4,<0.2"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",

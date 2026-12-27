@@ -56,8 +56,14 @@ class MinimalProjectionV11Adapter:
     def __init__(self, schema_path: str | Path = SCHEMA_PATH):
         schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
+        format_checker = FormatChecker()
+        # jsonschema silently skips date-time checks without this dependency.
+        if "date-time" not in format_checker.checkers:
+            raise RuntimeError(
+                "date-time validation unavailable; install rfc3339-validator"
+            )
         self._validator = Draft202012Validator(
-            schema, format_checker=FormatChecker()
+            schema, format_checker=format_checker
         )
 
     def validate(self, value: Mapping[str, Any]) -> MinimalProjectionV11:
