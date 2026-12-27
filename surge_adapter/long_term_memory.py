@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from surge_adapter.context_retrieval import ContextRetriever
+from surge_adapter.memory_changes import CONFLICT, Change, ChangeLog, asks_about, save_changes
 from surge_adapter.packet_ingest import PacketRejected
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
@@ -217,13 +218,15 @@ class LongTermMemory:
     """Dated notes in the Core journal, plus an index over them.
 
     Each note is an EVIDENCE node `record/<date>/<digest>` holding
-    {"date": "YYYY-MM-DD", "text": ...}.
+    {"date": "YYYY-MM-DD", "text": ...}. `changes` holds what the notes say has
+    changed and where they disagree.
     """
 
     def __init__(self, core: SemanticCoreBridge, index: Any = None):
         self._core = core
         self._index = BigramIndex() if index is None else index
         self.records: dict[str, dict[str, str]] = {}
+        self.changes = ChangeLog()
         for item in ContextRetriever(core).search_all("*", kinds=["EVIDENCE"])["items"]:
             if item["id"].startswith("record/"):
                 self._remember(item["id"], json.loads(item["content"]))
@@ -231,6 +234,7 @@ class LongTermMemory:
     def _remember(self, key: str, record: dict[str, str]) -> None:
         self.records[key] = record
         self._index.add(key, record["text"])
+        self.changes.add(key, record["date"], record["text"])
 
     def add_records(self, records: list[dict[str, str]]) -> int:
         """Store {"date", "text"} notes; repeats are ignored. Returns how many were new."""
@@ -255,6 +259,8 @@ class LongTermMemory:
                           for key, value in batch]})
             for key, value in batch:
                 self._remember(key, value)
+        if fresh:
+            save_changes(self._core, self.changes)
         return len(fresh)
 
     def search(self, query: str, limit: int = 3) -> list[dict[str, str]]:
@@ -262,6 +268,68 @@ class LongTermMemory:
         if not query.strip():
             raise ValueError("MEMORY_QUERY_EMPTY")
         return [{"id": key, **self.records[key]} for key in self._index.rank(query)[:limit]]
+
+    def _on_topic(self, notes: list[dict[str, str]], question: str) -> set[str]:
+        """Notes about something the question names, and what these replaced or dispute."""
+        chosen = {note["id"] for note in notes
+                  if any(asks_about(question, fact) for fact in self.changes.facts.get(note["id"], []))}
+        for key in list(chosen):
+            chosen |= {fact.record for change in self.changes.about(key) for fact in (change.old, change.new)}
+            chosen |= {fact.record for _, earlier in self.changes.earlier(key) for fact in earlier}
+        return chosen
+
+    def with_changes(self, notes: list[dict[str, str]], question: str | None = None) -> list[dict[str, str]]:
+        """The same notes, marked where a value is out of date or disputed.
+
+        The note that holds the newer or disagreeing value is added when the
+        search did not find it. With a question, notes on other topics only get
+        a mark on values that no longer hold: anything more draws a small model
+        away from the note that answers. Marks hold no dates, because small
+        models gave those as answers. `notes` are best first.
+        """
+        result, waiting, listed = [], list(notes), {note["id"] for note in notes}
+        chosen = None if question is None else self._on_topic(notes, question)
+        while waiting:
+            note, remarks = waiting.pop(0), []
+            related = chosen is None or note["id"] in chosen
+            for change in self.changes.about(note["id"]):
+                mine, other = ((change.old, change.new) if change.old.record == note["id"]
+                               else (change.new, change.old))
+                if change.kind == CONFLICT and not related:
+                    continue
+                if change.kind == CONFLICT:
+                    remarks.append(f"「{mine.value}」は別のメモの「{other.value}」と食い違い、どちらが正しいか未確認")
+                elif other.kind == "cancel":
+                    remarks.append(f"その後、{other.value}になった")
+                else:
+                    remarks.append(f"「{mine.value}」は古い情報。その後「{other.value}」へ変わった")
+                if related and other.record not in listed:
+                    listed.add(other.record)
+                    waiting.append({"id": other.record, **self.records[other.record]})
+            for fact, earlier in self.changes.earlier(note["id"]) if related else []:
+                values = "、".join(f"「{old.value}」" for old in (earlier if len(earlier) < 5 else earlier[:1] + earlier[-3:]))
+                remarks.append(f"「{fact.value}」の前は{values}" + ("（古い順）" if len(earlier) > 1 else ""))
+            if self.changes.is_proposal(note["id"]):
+                remarks.append("決定ではない")
+            result.append({**note, "text": note["text"] + (f"（注: {'。'.join(remarks)}）" if remarks else "")})
+        return result
+
+    def disputes(self, notes: list[dict[str, str]], reply: str) -> list[Change]:
+        """Open conflicts that a reader of this answer must be told about.
+
+        Small models tend to pick the newest value and stay silent about the
+        other one, so the program says it. `notes` are the search results, best
+        first. A conflict counts when it concerns the best note, or when the
+        answer repeats one of its values.
+        """
+        text = "".join(unicodedata.normalize("NFKC", reply).split())
+        found = []
+        for place, note in enumerate(notes):
+            for change in self.changes.about(note["id"]):
+                values = ("".join(v.split()) for v in (change.old.value, change.new.value))
+                if change.kind == CONFLICT and change not in found and (not place or any(v in text for v in values)):
+                    found.append(change)
+        return found
 
 
 def _answer_prompt(question: str, texts: Any) -> str:
