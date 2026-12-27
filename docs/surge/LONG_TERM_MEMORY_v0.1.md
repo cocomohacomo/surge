@@ -21,10 +21,10 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target s
 pip install -e .
 
 llama-server -m <ruriのgguf> --port 8081 --embeddings --pooling mean -c 2048 -b 2048 -ub 2048
-llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8080 --jinja -np 1 -c 4096
+llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8080 --jinja -np 1 -c 4096 --cache-ram 0 --ctx-checkpoints 1
 ```
 
-`-c` は必ず指定してください。省略すると、モデルの最大長に合わせて大量のメモリを確保することがあります。
+`-c`、`--cache-ram 0`、`--ctx-checkpoints 1` は必ず指定してください。省略すると、Qwen3.5-2Bで最大約6.3GBまで増えることをCIで確認しています。指定時は約2.0GBでした。
 
 ## 使い方
 

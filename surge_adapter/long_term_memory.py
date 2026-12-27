@@ -29,14 +29,16 @@ from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 COMMIT_NOTES = 500  # the Core limits how many nodes one transaction may hold
 EMBED_BATCH = 32
 
+# The model first says what is being asked and picks the note, and only then
+# answers. Deciding "found" first made a 2B model reject notes that had the answer.
 ANSWER_SYSTEM = (
     "あなたは利用者のメモをもとに質問に答える係です。渡されたメモだけを根拠にします。"
-    "日付の新しいメモが古いメモを上書きします。"
-    "答えがメモの中にあれば found を true にし、answer に答えだけを短く書きます。"
-    "関係のあるメモでも、質問の答えそのものが書かれていなければ found を false にします。")
-ANSWER_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["found", "answer"],
-    "properties": {"found": {"type": "boolean"}, "answer": {"type": "string", "maxLength": 200}}}
+    "[ ] の中はメモを書いた日です。内容が食い違うときは、日付の新しいメモを選びます。"
+    "最初に asked に、質問が何を聞いているかを短く書きます（例: 会議の開始時刻、担当者の名前）。"
+    "次に note に、質問の答えが書かれているメモの番号を入れます。"
+    "言葉が違っても、「車の修理代」と「自動車の整備費」のように意味が同じなら答えとみなします。"
+    "話題が近くても、聞かれていること（日付、金額、名前など）そのものが書かれていなければ、note を 0 にします。"
+    "次に answer に、そのメモから答えだけを短く書きます。note が 0 なら answer は空にします。")
 
 
 class LocalServerError(RuntimeError):
@@ -233,19 +235,30 @@ class LongTermMemory:
 
 def answer(question: str, notes: list[dict[str, str]],
            base_url: str = "http://127.0.0.1:8080") -> dict[str, Any]:
-    """Ask the local chat model, giving it only these notes."""
+    """Ask the local chat model, giving it only these notes.
+
+    Returns {"found", "answer", "source"}; source is the note the answer came from.
+    """
+    missing = {"found": False, "answer": "", "source": None}
     if not notes:
-        return {"found": False, "answer": ""}
-    lines = [f"- [{note['date']}] {note['text']}" for note in sorted(notes, key=lambda n: n["date"])]
+        return missing
+    lines = [f"{number}. [{note['date']}] {note['text']}" for number, note in enumerate(notes, 1)]
+    properties = {"asked": {"type": "string", "maxLength": 30},
+                  "note": {"enum": list(range(len(notes) + 1))},
+                  "answer": {"type": "string", "maxLength": 200}}
     reply = _call(base_url.rstrip("/") + "/v1/chat/completions", {
         "messages": [{"role": "system", "content": ANSWER_SYSTEM},
                      {"role": "user", "content": "メモ:\n" + "\n".join(lines) + f"\n\n質問: {question}"}],
-        "temperature": 0, "max_tokens": 200, "cache_prompt": True,
+        "temperature": 0, "max_tokens": 250, "cache_prompt": True,
         "chat_template_kwargs": {"enable_thinking": False},
-        "response_format": {"type": "json_schema", "json_schema": {
-            "name": "answer", "strict": True, "schema": ANSWER_SCHEMA}}})
+        "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": {
+            "type": "object", "additionalProperties": False,
+            "required": list(properties), "properties": properties}}}})
     try:
         value = json.loads(reply["choices"][0]["message"]["content"])
     except json.JSONDecodeError as exc:
         raise LocalServerError("the model reply was cut off") from exc
-    return value if value["found"] else {"found": False, "answer": ""}
+    text = value["answer"].strip()
+    if not value["note"] or not text:
+        return missing
+    return {"found": True, "answer": text, "source": notes[value["note"] - 1]}
