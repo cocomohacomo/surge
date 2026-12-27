@@ -88,6 +88,8 @@ jobs:
           Surge bench --output "$user\surge-bench.json"
           Surge stop
           if (Get-Process llama-server -ErrorAction SilentlyContinue) { throw "servers still running" }
+          $prompt = "surge-memory search --lexical 4182`r`nexit" | & "$user\SURGE\start.cmd" | Out-String
+          if ($LASTEXITCODE -or $prompt -notmatch "\[\d{4}-\d\d-\d\d\].*4182") { $prompt; throw "start.cmd failed" }
           Copy-Item "$user\surge-bench.json" $env:GITHUB_WORKSPACE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

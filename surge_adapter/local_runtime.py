@@ -275,6 +275,9 @@ def stop() -> int:
         state = running(role)
         if state:
             os.kill(state["pid"], signal.SIGTERM)
+            deadline = time.monotonic() + 10
+            while peak_memory_mib(state["pid"]) and time.monotonic() < deadline:
+                time.sleep(0.05)  # return only once the memory is really free
             count += 1
         _state_file(role).unlink(missing_ok=True)
     return count
