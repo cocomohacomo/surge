@@ -108,6 +108,7 @@ READ = Prompt(
      ("質問: 発表会はいつですか?\nメモ: 発表会を10月1日にする話が出たが、やめることになった。", {"answer": NONE}),
      ("質問: 石田さんの本の購入費は全部でいくらですか?\nメモ: 石田さんが本を購入。代金は2,400円。",
       {"answer": "2,400円"}),
+     ("質問: 青木さんの教室はどこですか?\nメモ: 青木さんが2組の教室へ手伝いに行った。", {"answer": NONE}),
      ("質問: 部費は今いくらですか?\nメモ: 部費が500円から600円に上がった。", {"answer": "600円"}),
      ("質問: 楽器を直してくれたのはどこの店ですか?\nメモ: 楽器の修理先は北町楽器。係は石田さん。",
       {"answer": "北町楽器"}),
@@ -127,8 +128,11 @@ HAPPENED = Prompt(
       {"answer": "はい"})),
     shape(answer={"enum": ["はい", "いいえ"]}), 20)
 
-# A question without any of these cannot be asking for a number of things or a total.
+# A question without any of these cannot be asking for a number of things ...
 QUANTITY = re.compile("何|いく|数|計|総|全部|足|トータル")
+# ... and these tell a number of times from a total, and a total from one amount.
+TIMES = re.compile("何回|何件|回数|件数")
+TOTAL = re.compile("合|計|総|全部|全て|すべて|足|トータル|今まで|これまで|使った")
 # A question without any of these cannot be asking for a list or a course of events.
 LISTING = re.compile("変|経緯|推移|移り|履歴|歴代|流れ|これまで|今まで|一覧|全部|全て|すべて|それぞれ|挙げ|並べ")
 # A single record says what was decided, not that it was the first decision.
@@ -251,9 +255,9 @@ class ThoughtLoop:
         about, *through, wanted = kind["path"]
         wanted = WHEN.sub("", wanted) or wanted
         pick, form = kind["pick"], kind["form"]
-        if re.search("回数|件数", wanted):
+        if TIMES.search(wanted) or pick == SUM and TIMES.search(question):
             pick = COUNT
-        if pick in (COUNT, SUM) and not QUANTITY.search(question):
+        if pick == COUNT and not QUANTITY.search(question) or pick == SUM and not TOTAL.search(question):
             pick = LATEST
         if pick == LIST and not LISTING.search(question):
             pick = LATEST

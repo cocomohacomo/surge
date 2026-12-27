@@ -153,6 +153,16 @@ class ThoughtLoopTests(unittest.TestCase):
         model = ScriptedModel(pick="件数", cues=LEAD)
         self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者は?")["answer"], "鈴木さん")
 
+    def test_a_total_is_told_from_a_count_and_from_one_amount(self):
+        trips = [{"date": f"2026-05-0{d}", "text": f"佐藤さんが出張。交通費{d}00円。"} for d in range(1, 4)]
+        _, memory = self.open(trips)
+        cues = {"何回|出張。": "はい", **{f"交通費{d}00円": f"{d}00円" for d in range(1, 4)}}
+        for question, expected in (("佐藤さんは出張に何回行った?", "3件"), ("佐藤さんの直近の交通費はいくら?", "300円"),
+                                   ("佐藤さんの交通費は合計いくら?", "600円")):
+            model = ScriptedModel(about="佐藤さん", wanted="交通費", pick="合計", cues=cues)
+            answer = ThoughtLoop(model, memory).run(question)["answer"]
+            self.assertEqual(answer, expected)
+
     def test_a_list_needs_a_question_about_several_values(self):
         _, memory = self.open()
         model = ScriptedModel(**HOP, pick="一覧")
