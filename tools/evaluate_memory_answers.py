@@ -67,7 +67,8 @@ def server(repo, filename, port, *options):
         filename, = [f.rfilename for f in info.siblings if f.rfilename.endswith(".gguf")]
     process = subprocess.Popen([
         os.environ.get("LLAMA_SERVER", "llama-server"), "-m", hf_hub_download(repo, filename, revision=info.sha),
-        "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--threads", THREADS, *options])
+        "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--threads", THREADS, *options,
+        *os.environ.get("SURGE_LLAMA_OPTIONS", "").split()])
     base = f"http://127.0.0.1:{port}"
     try:
         for _ in range(180):
@@ -161,6 +162,7 @@ def run(output, model, splits):
             report["reported"].append({"question": question, "notes": len(texts), "answer": reply["answer"],
                                        "correct": is_correct({"kind": "wording", "accept": accept}, reply)})
     rows = report.pop("rows")
+    sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=1))
     for row in rows:
         if not row["correct"]:

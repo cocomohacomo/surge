@@ -123,7 +123,10 @@ def mcnemar_p(correct_a, correct_b):
 # --- measurement -----------------------------------------------------------
 
 def peak_rss_mib(pid="self"):
-    for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+    status = Path(f"/proc/{pid}/status")
+    if not status.exists():  # not Linux
+        return None
+    for line in status.read_text().splitlines():
         if line.startswith("VmHWM:"):
             return round(int(line.split()[1]) / 1024)
     return None
