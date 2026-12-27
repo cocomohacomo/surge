@@ -24,9 +24,9 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
-from compare_memory_projectors import peak_rss_mib, wilson  # noqa: E402
+from compare_memory_projectors import peak_rss_mib as linux_peak_rss_mib, wilson  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    BigramIndex, EmbeddingIndex, LongTermMemory, ServerEmbedder, answer)
+    BigramIndex, EmbeddingIndex, LocalServerError, LongTermMemory, ServerEmbedder, answer)
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
 FIXTURES = ROOT / "tests/fixtures/semantic"
@@ -37,7 +37,6 @@ REPORTED = [("経費の申請はいつまでに出せばいい？", ["経費精�
                                          "経費精算の承認者が課長に変わった。"], ["25日"])]
 EMBEDDING = ("keisuke-miyako/ruri-v3-30m-gguf-q8_0", None)
 CHAT = {"qwen3.5-4b": ("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf"),
-        "gemma-4-e2b": ("unsloth/gemma-4-E2B-it-GGUF", "gemma-4-E2B-it-Q4_K_M.gguf"),
         "qwen3.5-2b": ("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"),
         "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")}
 
@@ -67,7 +66,8 @@ def server(repo, filename, port, *options):
         filename, = [f.rfilename for f in info.siblings if f.rfilename.endswith(".gguf")]
     process = subprocess.Popen([
         os.environ.get("LLAMA_SERVER", "llama-server"), "-m", hf_hub_download(repo, filename, revision=info.sha),
-        "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--threads", THREADS, *options])
+        "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--threads", THREADS, *options,
+        *os.environ.get("SURGE_LLAMA_OPTIONS", "").split()])
     base = f"http://127.0.0.1:{port}"
     try:
         for _ in range(180):
@@ -90,7 +90,13 @@ def outcome(case, reply):
     """A confident wrong answer is worse than saying nothing was found."""
     if is_correct(case, reply):
         return "correct"
+    if reply["answer"].startswith("ERROR"):
+        return "error"
     return "wrong_answer" if reply["found"] else "missed"
+
+
+def peak_rss_mib(pid):
+    return linux_peak_rss_mib(pid) if Path("/proc").is_dir() else None
 
 
 def share(hits):
@@ -138,7 +144,7 @@ def run(output, model, splits):
                     "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third)}
         report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision, "peak_rss_mib": peak_rss_mib(embed_pid)}
     with server(*CHAT[model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
-                "--ctx-checkpoints", "8") as (chat_url, chat_pid, revision):
+                "--ctx-checkpoints", "2", "--no-repack") as (chat_url, chat_pid, revision):
         report["revision"] = revision
         answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
         for split in splits:
@@ -146,7 +152,10 @@ def run(output, model, splits):
             correct, seconds, outcomes = [], [], Counter()
             for case in asked:
                 started = time.perf_counter()
-                reply = answer(case["question"], found[case["id"]], chat_url)
+                try:
+                    reply = answer(case["question"], found[case["id"]], chat_url)
+                except LocalServerError as exc:  # e.g. a reply cut off; the user would see an error
+                    reply = {"found": True, "answer": f"ERROR {exc}"}
                 seconds.append(time.perf_counter() - started)
                 correct.append(is_correct(case, reply))
                 outcomes[outcome(case, reply)] += 1
@@ -161,6 +170,7 @@ def run(output, model, splits):
             report["reported"].append({"question": question, "notes": len(texts), "answer": reply["answer"],
                                        "correct": is_correct({"kind": "wording", "accept": accept}, reply)})
     rows = report.pop("rows")
+    sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=1))
     for row in rows:
         if not row["correct"]:
@@ -171,7 +181,7 @@ def run(output, model, splits):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output")
-    parser.add_argument("--model", choices=CHAT, default="qwen3.5-2b")
+    parser.add_argument("--model", choices=CHAT, default="qwen3.5-4b")
     parser.add_argument("--splits", nargs="+", choices=("dev", "test", "final"), default=["final"])
     args = parser.parse_args()
     run(args.output, args.model, args.splits)

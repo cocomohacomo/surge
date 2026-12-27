@@ -75,7 +75,7 @@ def _run(args: argparse.Namespace) -> int:
         print(reply["answer"] if reply["found"] else "メモの中に答えが見つかりませんでした。")
         for change in disputes(notes, reply["answer"]):
             print("注意: " + change.describe())
-        print("\n参照したメモ:")
+        print("\n参照したメモ:" if reply["found"] else "\n関連しそうなメモ:")
     for note in notes:
         print(f"- [{note['date']}] {note['text']}")
     return 0
