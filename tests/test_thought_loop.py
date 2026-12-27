@@ -136,7 +136,7 @@ class ThoughtLoopTests(unittest.TestCase):
 
     def test_words_of_the_question_are_not_an_answer_unless_it_offers_a_choice(self):
         _, memory = self.open()
-        for question, expected in (("「倉庫」の責任者の内線は?", "2222"), ("責任者は佐藤さんと鈴木さんのどちら?", "鈴木さん")):
+        for question, expected in (("「倉庫」の責任者の内線は?", "2222"), ("担当は佐藤さんと鈴木さんのどちら?", "鈴木さん")):
             model = ScriptedModel(**{**HOP, "cues": {**HOP["cues"], "番号は何|引き継ぐ": "責任者"}})
             if "どちら" in question:
                 model = ScriptedModel(cues=LEAD)
