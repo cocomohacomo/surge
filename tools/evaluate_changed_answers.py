@@ -3,7 +3,9 @@
 
 The same model answers the same questions from the same search results, with
 and without the marks. "told" adds the warnings that the program itself prints
-about conflicts; "warned" counts questions that got one, right or wrong. Notes and questions are synthetic.
+about conflicts; "warned" counts questions that got one, right or wrong. An answer is right when it holds the
+wanted value; "without_old_value" leaves out those that also repeat the old one,
+such as "changed from A to B". Notes and questions are synthetic.
 """
 from __future__ import annotations
 
@@ -61,7 +63,7 @@ def main():
         memory = LongTermMemory(core)
         memory.add_records([case[n] for *_, case in asked for n in ("old", "new")])
         disputed = {frozenset((c.old.text, c.new.text)) for c in memory.changes.open_conflicts()}
-        warned = Counter()
+        warned, alone = Counter(), Counter()
         for kind, question, wanted, unwanted, case in asked:
             pair = frozenset((case["old"]["text"], case["new"]["text"]))
             if kind == "conflict" and pair not in disputed:
@@ -70,7 +72,8 @@ def main():
             for arm, notes in (("search", found), ("marked", memory.with_changes(found))):
                 reply = answer(question, notes, url)
                 text = plain(reply["answer"])
-                good = all(plain(v) in text for v in wanted) and not any(plain(v) in text for v in unwanted)
+                good = all(plain(v) in text for v in wanted)
+                alone[kind, arm] += good and not any(plain(v) in text for v in unwanted)
                 hits[kind, arm].append(good)
                 rows.append({"id": case["id"], "kind": kind, "arm": arm, "correct": good, "question": question,
                              "wanted": wanted, "answer": reply["answer"], "notes": [n["text"] for n in notes]})
@@ -81,7 +84,7 @@ def main():
     kinds = dict.fromkeys(kind for kind, _ in hits)
     report = {"model": args.model, "revision": revision, "scores": {
         kind: {arm: f"{sum(hits[kind, arm])}/{len(hits[kind, arm])}" for arm in ("search", "marked", "told")}
-        | {"warned": warned[kind], "p": mcnemar_p(hits[kind, "search"], hits[kind, "marked"])} for kind in kinds}}
+        | {"without_old_value": {arm: alone[kind, arm] for arm in ("search", "marked")}, "warned": warned[kind], "p": mcnemar_p(hits[kind, "search"], hits[kind, "marked"])} for kind in kinds}}
     print(json.dumps(report, ensure_ascii=False, indent=1))
     for row in rows:
         if not row["correct"]:
