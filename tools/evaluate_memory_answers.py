@@ -22,9 +22,9 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
-from compare_memory_projectors import mcnemar_p, peak_rss_mib, wilson  # noqa: E402
+from compare_memory_projectors import peak_rss_mib, wilson  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    BigramIndex, EmbeddingIndex, HybridIndex, LongTermMemory, ServerEmbedder, answer)
+    BigramIndex, EmbeddingIndex, LongTermMemory, ServerEmbedder, answer)
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
 FIXTURES = ROOT / "tests/fixtures/semantic"
@@ -46,7 +46,7 @@ def load():
 def is_correct(case, reply):
     if case["kind"] == "none":
         return not reply["found"]
-    text = "".join(unicodedata.normalize("NFKC", reply["answer"]).split())
+    text = "".join(unicodedata.normalize("NFKC", reply["answer"]).split()).replace(",", "")
     return reply["found"] and any(unicodedata.normalize("NFKC", a) in text for a in case["accept"])
 
 
@@ -88,74 +88,69 @@ def by_kind(cases, hits):
     return {kind: f"{sum(h)}/{len(h)}" for kind, h in kinds.items()}
 
 
-def run(output, models):
+def run(output, model, splits):
     notes, cases = load()
+    cases = [c for c in cases if c["split"] in splits]
     ids = {text: key for key, text in notes.items()}
     assert len(ids) == len(notes)
-    report = {"notes": len(notes), "retrieval": {}, "answers": {}, "rows": []}
-    top3 = {}
-    placed = [c for c in cases if c["notes"]]
+    report = {"notes": len(notes), "model": model, "retrieval": {}, "answers": {}, "rows": []}
     with tempfile.TemporaryDirectory() as folder, \
             server(*EMBEDDING, 8081, "--embeddings", "--pooling", "mean", "-c", "2048", "-ub", "2048",
                    "-b", "2048") as (embed_url, embed_pid, revision):
-        embedder = ServerEmbedder(embed_url)
-        cache = Path(folder) / "vectors.sqlite"
-        methods = {"bigram": BigramIndex(), "embedding": EmbeddingIndex(embedder, cache),
-                   "hybrid": HybridIndex(BigramIndex(), EmbeddingIndex(embedder))}
-        for name, index in methods.items():
-            with SemanticCoreBridge(Path(folder) / f"{name}.journal") as core:
-                LongTermMemory(core).add_records([{"date": "2026-01-01", "text": t} for t in notes.values()])
-            with SemanticCoreBridge(Path(folder) / f"{name}.journal") as core:  # as after a restart
+        store = Path(folder) / "memory.journal"
+        with SemanticCoreBridge(store) as core:
+            LongTermMemory(core).add_records([{"date": "2026-01-01", "text": t} for t in notes.values()])
+        for name, index in (("bigram", BigramIndex()), ("embedding", EmbeddingIndex(ServerEmbedder(embed_url)))):
+            with SemanticCoreBridge(store) as core:  # reopened, as after a restart
                 memory = LongTermMemory(core, index)
-                started = time.perf_counter()
                 memory.search("準備")
-                build = time.perf_counter() - started
                 seconds, found = [], {}
                 for case in cases:
                     started = time.perf_counter()
                     found[case["id"]] = memory.search(case["question"])
                     seconds.append(time.perf_counter() - started)
-            top3[name] = found
-            first = [ids[found[c["id"]][0]["text"]] in c["notes"] if found[c["id"]] else False for c in placed]
-            third = [any(ids[n["text"]] in c["notes"] for n in found[c["id"]]) for c in placed]
-            report["retrieval"][name] = {
-                "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third),
-                "first_search_seconds": round(build, 3), "median_seconds": round(median(seconds), 4),
-                "top3_misses": [c["id"] for c, hit in zip(placed, third) if not hit], "_hits": third}
-        report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision,
-                                     "peak_rss_mib": peak_rss_mib(embed_pid)}
-    hits = {name: value.pop("_hits") for name, value in report["retrieval"].items()}
-    report["retrieval_top3_p"] = {f"{a} vs {b}": round(mcnemar_p(hits[a], hits[b]), 4)
-                                  for a, b in (("bigram", "embedding"), ("bigram", "hybrid"), ("embedding", "hybrid"))}
-    for model in models:
-        with server(*CHAT[model], 8080, "--jinja", "-c", "4096") as (chat_url, chat_pid, revision):
-            answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
-            result = {"revision": revision}
-            for name, found in top3.items():
-                correct, seconds = [], []
-                for case in cases:
-                    started = time.perf_counter()
-                    reply = answer(case["question"], found[case["id"]], chat_url)
-                    seconds.append(time.perf_counter() - started)
-                    correct.append(is_correct(case, reply))
-                    report["rows"].append({"model": model, "retrieval": name, "id": case["id"],
-                                           "correct": correct[-1], **reply,
-                                           "notes": [ids[n["text"]] for n in found[case["id"]]]})
-                result[name] = {**share(correct), "by_kind": by_kind(cases, correct),
-                                "median_seconds": round(median(seconds), 2)}
-            result["peak_rss_mib"] = peak_rss_mib(chat_pid)
-            report["answers"][model] = result
-    text = json.dumps(report, ensure_ascii=False, indent=1)
-    Path(output).write_text(text + "\n", encoding="utf-8")
-    print(text)
+            index.close()
+            tops = {c["id"]: [ids[n["text"]] for n in found[c["id"]]] for c in cases}
+            report["retrieval"][name] = {"median_seconds": round(median(seconds), 4)}
+            for split in splits:
+                placed = [c for c in cases if c["notes"] and c["split"] == split]
+                first = [bool(set(tops[c["id"]][:1]) & set(c["notes"])) for c in placed]
+                third = [bool(set(tops[c["id"]]) & set(c["notes"])) for c in placed]
+                report["retrieval"][name][split] = {
+                    "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third)}
+        report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision, "peak_rss_mib": peak_rss_mib(embed_pid)}
+    with server(*CHAT[model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
+                "--ctx-checkpoints", "1") as (chat_url, chat_pid, revision):
+        report["revision"] = revision
+        answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
+        for split in splits:
+            asked = [c for c in cases if c["split"] == split]
+            correct, seconds = [], []
+            for case in asked:
+                started = time.perf_counter()
+                reply = answer(case["question"], found[case["id"]], chat_url)
+                seconds.append(time.perf_counter() - started)
+                correct.append(is_correct(case, reply))
+                report["rows"].append({"id": case["id"], "correct": correct[-1], "found": reply["found"],
+                                       "answer": reply["answer"], "notes": tops[case["id"]]})
+            report["answers"][split] = {**share(correct), "by_kind": by_kind(asked, correct),
+                                        "median_seconds": round(median(seconds), 2),
+                                        "peak_rss_mib": peak_rss_mib(chat_pid)}
+    rows = report.pop("rows")
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    for row in rows:
+        if not row["correct"]:
+            print("WRONG", json.dumps(row, ensure_ascii=False))
+    Path(output).write_text(json.dumps({**report, "rows": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output")
-    parser.add_argument("--models", nargs="*", choices=CHAT, default=list(CHAT))
+    parser.add_argument("--model", choices=CHAT, default="qwen3.5-2b")
+    parser.add_argument("--splits", nargs="+", choices=("dev", "test"), default=["dev", "test"])
     args = parser.parse_args()
-    run(args.output, args.models)
+    run(args.output, args.model, args.splits)
 
 
 if __name__ == "__main__":
