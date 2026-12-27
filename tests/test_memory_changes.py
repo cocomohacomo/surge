@@ -131,8 +131,8 @@ class StoredChangesTest(unittest.TestCase):
             memory.add_records(MEETING + PRICE)
             old = next({"id": k, **v} for k, v in memory.records.items() if v["text"] == MEETING[0]["text"])
             first, latest = memory.with_changes([old])
-            self.assertIn("「火曜日」は古い情報。2026-02-10に「木曜日」へ変わった", first["text"])
-            self.assertIn("「木曜日」の前は「火曜日」（2026-01-05）、「水曜日」（2026-01-20）", latest["text"])
+            self.assertIn("「火曜日」は古い情報。その後「木曜日」へ変わった", first["text"])
+            self.assertIn("「木曜日」の前は「火曜日」、「水曜日」（古い順）", latest["text"])
             price = next({"id": k, **v} for k, v in memory.records.items() if "1,200円" in v["text"])
             self.assertEqual(["未確認" in n["text"] for n in memory.with_changes([price])], [True, True])
 

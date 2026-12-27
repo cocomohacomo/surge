@@ -284,7 +284,8 @@ class LongTermMemory:
         The note that holds the newer or disagreeing value is added when the
         search did not find it. With a question, notes on other topics only get
         a mark on values that no longer hold: anything more draws a small model
-        away from the note that answers. `notes` are best first.
+        away from the note that answers. Marks hold no dates, because small
+        models gave those as answers. `notes` are best first.
         """
         result, waiting, listed = [], list(notes), {note["id"] for note in notes}
         chosen = None if question is None else self._on_topic(notes, question)
@@ -297,17 +298,17 @@ class LongTermMemory:
                 if change.kind == CONFLICT and not related:
                     continue
                 if change.kind == CONFLICT:
-                    remarks.append(f"「{mine.value}」は{other.day}のメモの「{other.value}」と食い違い、どちらが正しいか未確認")
+                    remarks.append(f"「{mine.value}」は別のメモの「{other.value}」と食い違い、どちらが正しいか未確認")
                 elif other.kind == "cancel":
-                    remarks.append(f"{other.day}に{other.value}になった")
+                    remarks.append(f"その後、{other.value}になった")
                 else:
-                    remarks.append(f"「{mine.value}」は古い情報。{other.day}に「{other.value}」へ変わった")
+                    remarks.append(f"「{mine.value}」は古い情報。その後「{other.value}」へ変わった")
                 if related and other.record not in listed:
                     listed.add(other.record)
                     waiting.append({"id": other.record, **self.records[other.record]})
             for fact, earlier in self.changes.earlier(note["id"]) if related else []:
-                values = "、".join(f"「{old.value}」（{old.day}）" for old in (earlier if len(earlier) < 5 else earlier[:1] + earlier[-3:]))
-                remarks.append(f"「{fact.value}」の前は{values}")
+                values = "、".join(f"「{old.value}」" for old in (earlier if len(earlier) < 5 else earlier[:1] + earlier[-3:]))
+                remarks.append(f"「{fact.value}」の前は{values}" + ("（古い順）" if len(earlier) > 1 else ""))
             if self.changes.is_proposal(note["id"]):
                 remarks.append("決定ではない")
             result.append({**note, "text": note["text"] + (f"（注: {'。'.join(remarks)}）" if remarks else "")})
