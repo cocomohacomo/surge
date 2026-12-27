@@ -66,7 +66,7 @@ def _run(args: argparse.Namespace) -> int:
     try:
         with open_store(args.store) as core:
             memory = LongTermMemory(core, index)
-            notes = memory.with_changes(memory.search(args.question, args.limit))
+            notes = memory.with_changes(memory.search(args.question, args.limit), args.question)
             disputes = memory.disputes
     finally:
         index.close()

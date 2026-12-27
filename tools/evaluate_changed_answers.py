@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from compare_memory_projectors import mcnemar_p  # noqa: E402
-from evaluate_memory_answers import CHAT, server  # noqa: E402
+from evaluate_memory_answers import CHAT, is_correct, load as load_questions, server  # noqa: E402
 from evaluate_memory_changes import detect, load  # noqa: E402
 from surge_adapter.long_term_memory import LongTermMemory, answer  # noqa: E402
 from surge_adapter.memory_changes import read_facts  # noqa: E402
@@ -56,12 +56,15 @@ def main():
     parser.add_argument("--model", choices=CHAT, default="qwen3.5-2b")
     args = parser.parse_args()
     asked = list(questions())
+    texts, others = load_questions()
+    others = [case for case in others if case["split"] == "dev"]
     rows, hits = [], defaultdict(list)
     with tempfile.TemporaryDirectory() as folder, SemanticCoreBridge(Path(folder) / "m.journal") as core, \
             server(*CHAT[args.model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
                    "--ctx-checkpoints", "2") as (url, _, revision):
         memory = LongTermMemory(core)
-        memory.add_records([case[n] for *_, case in asked for n in ("old", "new")])
+        memory.add_records([case[n] for *_, case in asked for n in ("old", "new")]
+                           + [{"date": "2026-01-01", "text": text} for text in texts.values()])
         disputed = {frozenset((c.old.text, c.new.text)) for c in memory.changes.open_conflicts()}
         warned, alone = Counter(), Counter()
         for kind, question, wanted, unwanted, case in asked:
@@ -69,7 +72,7 @@ def main():
             if kind == "conflict" and pair not in disputed:
                 continue  # a later note in the pool settles it
             found = memory.search(question)
-            for arm, notes in (("search", found), ("marked", memory.with_changes(found))):
+            for arm, notes in (("search", found), ("marked", memory.with_changes(found, question))):
                 reply = answer(question, notes, url)
                 text = plain(reply["answer"])
                 good = all(plain(v) in text for v in wanted)
@@ -81,6 +84,17 @@ def main():
             warned[kind] += bool(warnings)
             hits[kind, "told"].append(good or kind == "conflict" and any(
                 frozenset((c.old.text, c.new.text)) == pair for c in warnings))
+        # Questions about other notes in the same memory: marks must not lead the model astray.
+        for case in others:
+            found = memory.search(case["question"])
+            for arm, notes in (("search", found), ("marked", memory.with_changes(found, case["question"]))):
+                reply = answer(case["question"], notes, url)
+                hits["other", arm].append(is_correct(case, reply))
+                rows.append({"id": case["id"], "kind": "other", "arm": arm, "correct": hits["other", arm][-1],
+                             "question": case["question"], "wanted": case["accept"], "answer": reply["answer"],
+                             "notes": [n["text"] for n in notes]})
+            hits["other", "told"].append(hits["other", "marked"][-1])
+            warned["other"] += bool(memory.disputes(notes, reply["answer"]))
     kinds = dict.fromkeys(kind for kind, _ in hits)
     report = {"model": args.model, "revision": revision, "scores": {
         kind: {arm: f"{sum(hits[kind, arm])}/{len(hits[kind, arm])}" for arm in ("search", "marked", "told")}

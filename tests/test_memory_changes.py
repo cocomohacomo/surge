@@ -136,6 +136,20 @@ class StoredChangesTest(unittest.TestCase):
             price = next({"id": k, **v} for k, v in memory.records.items() if "1,200円" in v["text"])
             self.assertEqual(["未確認" in n["text"] for n in memory.with_changes([price])], [True, True])
 
+    def test_other_topics_do_not_grow_the_prompt(self):
+        with SemanticCoreBridge(self.store) as core:
+            memory = LongTermMemory(core)
+            memory.add_records([*MEETING, *PRICE, {"date": "2026-01-01", "text": "経費精算の締め日は毎月25日。"}])
+            notes = {v["text"]: {"id": k, **v} for k, v in memory.records.items()}
+            found = [notes[t] for t in ("経費精算の締め日は毎月25日。", PRICE[1]["text"], MEETING[0]["text"])]
+            shown = memory.with_changes(found, "経費の申請はいつまで?")
+            self.assertEqual([n["id"] for n in shown], [n["id"] for n in found])
+            self.assertEqual([("食い違い" in n["text"], "古い情報" in n["text"]) for n in shown],
+                             [(False, False), (False, False), (False, True)])
+            self.assertEqual(len(memory.with_changes(found, "新商品の価格は?")), 4)
+            asked = memory.with_changes([notes[MEETING[0]["text"]], found[0]], "営業の定例は前は何曜日だった?")
+            self.assertIn("の前は「火曜日」", asked[-1]["text"])
+
     def test_disputes_are_told_only_when_relevant(self):
         with SemanticCoreBridge(self.store) as core:
             memory = LongTermMemory(core)

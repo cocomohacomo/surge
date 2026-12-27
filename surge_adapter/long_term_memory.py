@@ -198,6 +198,12 @@ class BigramIndex:
         return [key for _, key in sorted(scored)]
 
 
+def _word_pairs(text: str) -> set[str]:
+    """Pairs of neighbouring characters inside words, without the hiragana that joins them."""
+    words = re.findall(r"[一-龥々ァ-ヴーA-Za-z0-9]{2,}", unicodedata.normalize("NFKC", text).lower())
+    return {word[n:n + 2] for word in words for n in range(len(word) - 1)}
+
+
 # --- memory ----------------------------------------------------------------
 
 def open_store(path: str | Path, wait: float = 30.0) -> SemanticCoreBridge:
@@ -269,28 +275,45 @@ class LongTermMemory:
             raise ValueError("MEMORY_QUERY_EMPTY")
         return [{"id": key, **self.records[key]} for key in self._index.rank(query)[:limit]]
 
-    def with_changes(self, notes: list[dict[str, str]]) -> list[dict[str, str]]:
+    def _on_topic(self, notes: list[dict[str, str]], question: str) -> set[str]:
+        """The best note, notes whose subject shares a word with the question, and what these replaced or dispute."""
+        asked, chosen = _word_pairs(question), {note["id"] for note in notes[:1]}
+        for note in notes:
+            if any(asked & _word_pairs(fact.subject) for fact in self.changes.facts.get(note["id"], [])):
+                chosen.add(note["id"])
+        for key in list(chosen):
+            chosen |= {fact.record for change in self.changes.about(key) for fact in (change.old, change.new)}
+            chosen |= {fact.record for _, earlier in self.changes.earlier(key) for fact in earlier}
+        return chosen
+
+    def with_changes(self, notes: list[dict[str, str]], question: str | None = None) -> list[dict[str, str]]:
         """The same notes, marked where a value is out of date or disputed.
 
         The note that holds the newer or disagreeing value is added when the
-        search did not find it, so an old value never reaches the model alone.
+        search did not find it. With a question, notes on other topics only get
+        a mark on values that no longer hold: anything more draws a small model
+        away from the note that answers. `notes` are best first.
         """
         result, waiting, listed = [], list(notes), {note["id"] for note in notes}
+        chosen = None if question is None else self._on_topic(notes, question)
         while waiting:
             note, remarks = waiting.pop(0), []
+            related = chosen is None or note["id"] in chosen
             for change in self.changes.about(note["id"]):
                 mine, other = ((change.old, change.new) if change.old.record == note["id"]
                                else (change.new, change.old))
+                if change.kind == CONFLICT and not related:
+                    continue
                 if change.kind == CONFLICT:
                     remarks.append(f"「{mine.value}」は{other.day}のメモの「{other.value}」と食い違い、どちらが正しいか未確認")
                 elif other.kind == "cancel":
                     remarks.append(f"{other.day}に{other.value}になった")
                 else:
                     remarks.append(f"「{mine.value}」は古い情報。{other.day}に「{other.value}」へ変わった")
-                if other.record not in listed:
+                if related and other.record not in listed:
                     listed.add(other.record)
                     waiting.append({"id": other.record, **self.records[other.record]})
-            for fact, earlier in self.changes.earlier(note["id"]):
+            for fact, earlier in self.changes.earlier(note["id"]) if related else []:
                 values = "、".join(f"「{old.value}」（{old.day}）" for old in (earlier if len(earlier) < 5 else earlier[:1] + earlier[-3:]))
                 remarks.append(f"「{fact.value}」の前は{values}")
             if self.changes.is_proposal(note["id"]):
