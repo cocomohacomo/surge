@@ -88,6 +88,16 @@ class LocalRuntimeTest(unittest.TestCase):
             local_runtime.download(blocked)
         self.assertIn(str(self.home / "downloads" / "model.gguf"), str(caught.exception))
 
+    def test_chat_model_fits_the_memory_unless_chosen(self):
+        small, large = local_runtime.SMALL_CHAT_MODEL, local_runtime.LARGE_CHAT_MODEL
+        for total, expected in ((7_900, small), (16_100, large), (None, small)):
+            with patch.object(local_runtime, "_memory_mib", return_value=total and (total, 1_000)):
+                self.assertEqual(local_runtime.pinned_model("chat"), expected)
+                with patch.dict(os.environ, {"SURGE_CHAT_MODEL": "2B"}):
+                    self.assertEqual(local_runtime.model_path("chat").name, small.filename)
+                with patch.dict(os.environ, {"SURGE_CHAT_MODEL": "4B"}):
+                    self.assertEqual(local_runtime.model_path("chat").name, large.filename)
+
     def test_ask_before_setup_points_to_setup(self):
         errors = io.StringIO()
         with patch.object(local_runtime, "server_command", return_value=None), \
@@ -102,17 +112,20 @@ class LocalRuntimeTest(unittest.TestCase):
         fake.parent.mkdir(parents=True)
         fake.write_text(FAKE_SERVER.format(python=sys.executable))
         fake.chmod(0o755)
-        roles = {role: (self.asset, options) for role, (_, options) in local_runtime.ROLES.items()}
         with patch.dict(os.environ, {"LLAMA_SERVER": str(fake)}), \
-                patch.object(local_runtime, "ROLES", roles), contextlib.redirect_stderr(io.StringIO()):
+                patch.object(local_runtime, "pinned_model", lambda role: self.asset), contextlib.redirect_stderr(io.StringIO()):
             local_runtime.setup()
             self.addCleanup(local_runtime.stop)
             url = local_runtime.ensure("chat")
             self.assertEqual(local_runtime.ensure("chat"), url)
             self.assertIsNone(local_runtime.running("embedding"))
             self.assertGreater(local_runtime.peak_memory_mib(local_runtime.running("chat")["pid"]), 0)
+            first = local_runtime.running("chat")["pid"]
+            with patch.dict(os.environ, {"SURGE_CHAT_MODEL": str(local_runtime.asset_path(self.asset))}):
+                local_runtime.ensure("chat")  # a different choice replaces the running model
+                self.assertIsNone(local_runtime.peak_memory_mib(first))
             self.assertEqual(local_runtime.stop(), 1)
-            self.assertIsNone(local_runtime.running("chat"))
+            self.assertIsNone(local_runtime.running("chat", any_model=True))
 
     def test_damaged_notes_are_explained_in_japanese(self):
         store = self.home / "m.journal"
@@ -132,9 +145,8 @@ class LocalRuntimeTest(unittest.TestCase):
         fake.parent.mkdir(parents=True)
         fake.write_text("#!/bin/sh\nexit 3\n")
         fake.chmod(0o755)
-        local = {role: (self.asset, []) for role in local_runtime.ROLES}
         with patch.dict(os.environ, {"LLAMA_SERVER": str(fake)}), \
-                patch.object(local_runtime, "ROLES", local), contextlib.redirect_stderr(io.StringIO()):
+                patch.object(local_runtime, "pinned_model", lambda role: self.asset), contextlib.redirect_stderr(io.StringIO()):
             local_runtime.setup()
             with self.assertRaisesRegex(LocalRuntimeError, "終了コード 3"):
                 local_runtime.ensure("chat")

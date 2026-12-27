@@ -50,7 +50,8 @@ def run(output: Path, count: int = 1000) -> dict[str, Any]:
     notes = _notes(count)
     local_runtime.stop()  # measure a cold start
     seconds: dict[str, float] = {}
-    report: dict[str, Any] = {"machine": local_runtime.machine(), "notes": count, "seconds": seconds}
+    report: dict[str, Any] = {"machine": local_runtime.machine(),
+                              "chat_model": local_runtime.model_path("chat").name, "notes": count, "seconds": seconds}
     print(f"{count}件の架空のメモで計測します。数分かかります。")
     # Beside the real notes: a temporary folder may be kept in memory, which hides disk waits.
     local_runtime.home().mkdir(parents=True, exist_ok=True)

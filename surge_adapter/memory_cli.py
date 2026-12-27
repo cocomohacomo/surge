@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
                              help="match by shared characters, without the embedding server")
         if name == "ask":
             command.add_argument("--chat-url", help="use this chat server instead of the built-in one")
-    commands.add_parser("setup", help="download the local models (about 1.3 GB, once)")
+    commands.add_parser("setup", help="download the local models (about 1.3 or 2.8 GB, once)")
     commands.add_parser("doctor", help="show what is installed and what is missing")
     commands.add_parser("start", help="load the local models now, so the first question is quick")
     commands.add_parser("stop", help="stop the local models and free their memory")
@@ -48,6 +48,7 @@ def _doctor() -> int:
     lacking = local_runtime.missing()
     print(f"CPU: {pc['cpu']}\nメモリ: {pc['memory_mib']} MiB（空き {pc['available_memory_mib']} MiB）\n"
           f"OS: {pc['os']}\nPython: {pc['python']}\n"
+          f"回答用のモデル: {local_runtime.model_path('chat').name}\n"
           f"モデルの場所: {local_runtime.home() / 'downloads'}\n"
           f"llama-server: {local_runtime.server_command() or 'なし'}")
     for role in local_runtime.ROLES:
@@ -58,7 +59,13 @@ def _doctor() -> int:
 
 def _run(args: argparse.Namespace) -> int:
     if args.command == "setup":
-        print("ローカルモデルを準備します。初回は約1.3 GBを取得します。")
+        size = local_runtime.download_size()
+        print(f"回答用のモデル: {local_runtime.model_path('chat').name}")
+        if "SURGE_CHAT_MODEL" not in os.environ and local_runtime.pinned_model("chat") is local_runtime.SMALL_CHAT_MODEL:
+            print("4Bのモデルも選べます。正解率は上がりますが、約3 GBのメモリを使い、1問の時間は約2倍です。\n"
+                  "選ぶ場合は、set SURGE_CHAT_MODEL=4B を実行してから、もう一度 surge-memory setup を実行します。"
+                  if sys.platform == "win32" else "SURGE_CHAT_MODEL=4B を指定すると、4Bのモデルも選べます。")
+        print(f"約{size / 1e9:.1f} GBを取得します。" if size else "取得済みのファイルを確認します。")
         local_runtime.setup()
         print("準備が完了しました。次のように使います。\n"
               '  surge-memory add "経費精算の締め日は毎月25日"\n'

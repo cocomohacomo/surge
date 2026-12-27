@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,24 +46,30 @@ EMBEDDING_MODEL = Asset(
     "https://huggingface.co/keisuke-miyako/ruri-v3-30m-gguf-q8_0/resolve/"
     "0258d7a6897ce6c1b93910255c1f88a6b157cbdd/ruri-v3-30m-Q8_0.gguf",
     "dae6a66151a3fae4286704cbb906e7202aed69e987f6e230ee431ce1f7d7d08e", 41_569_184)
-CHAT_MODEL = Asset(
+SMALL_CHAT_MODEL = Asset(
     "Qwen3.5-2B-Q4_K_M.gguf",
     "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/"
     "802854bfd388ed92748de119df31327962811548/Qwen3.5-2B-Q4_K_M.gguf",
     "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", 1_280_835_840)
+LARGE_CHAT_MODEL = Asset(
+    "Qwen3.5-4B-Q4_K_M.gguf",
+    "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/"
+    "e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+    "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", 2_740_937_888)
+CHAT_MODELS = {"2B": SMALL_CHAT_MODEL, "4B": LARGE_CHAT_MODEL}
+# Windows reports a little less than 16 GiB on a 16 GB PC.
+LARGE_MODEL_MEMORY_MIB = 14 * 1024
 WINDOWS_SERVER = Asset(
     "llama-b13723-bin-win-cpu-x64.zip",
     "https://github.com/ggml-org/llama.cpp/releases/download/b13723/llama-b13723-bin-win-cpu-x64.zip",
     "79af08e3ce39df2de79030790e33036a82304c25cabcf662e769d38e23b8b2b2", 27_791_715)
 
-ROLES = {
-    "embedding": (EMBEDDING_MODEL, ["--embeddings", "--pooling", "mean",
-                                    "-c", "2048", "-b", "2048", "-ub", "2048"]),
+ROLES = {  # server options
+    "embedding": ["--embeddings", "--pooling", "mean", "-c", "2048", "-b", "2048", "-ub", "2048"],
     # Without these limits the server keeps old prompts and can use over 6 GB.
     # One checkpoint is too few: the shared instructions would be read again every time.
     # Repacking keeps a second copy of the model in memory; it was no faster in our measurements.
-    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "2",
-                          "--no-repack"]),
+    "chat": ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "2", "--no-repack"],
 }
 
 
@@ -75,13 +82,25 @@ def asset_path(asset: Asset) -> Path:
 
 
 def _own_chat_model() -> str | None:
-    """A GGUF file the user prefers over the default chat model."""
-    return os.environ.get("SURGE_CHAT_MODEL")
+    """A GGUF file the user prefers over the built-in chat models."""
+    choice = os.environ.get("SURGE_CHAT_MODEL")
+    return None if choice in CHAT_MODELS else choice
 
 
-def _model_path(role: str) -> Path:
+def pinned_model(role: str) -> Asset:
+    """The built-in model for `role`; the chat model depends on this PC's memory."""
+    if role == "embedding":
+        return EMBEDDING_MODEL
+    choice = CHAT_MODELS.get(os.environ.get("SURGE_CHAT_MODEL", ""))
+    if choice:
+        return choice
+    memory = _memory_mib()
+    return LARGE_CHAT_MODEL if memory and memory[0] >= LARGE_MODEL_MEMORY_MIB else SMALL_CHAT_MODEL
+
+
+def model_path(role: str) -> Path:
     own = _own_chat_model() if role == "chat" else None
-    return Path(own) if own else asset_path(ROLES[role][0])
+    return Path(own) if own else asset_path(pinned_model(role))
 
 
 # --- downloading -----------------------------------------------------------
@@ -176,8 +195,9 @@ def _install_server() -> None:
 
 def setup() -> None:
     """Download whatever is missing and check files that were placed by hand."""
-    for role, (model, _) in ROLES.items():
-        path = _model_path(role)
+    for role in ROLES:
+        model = pinned_model(role)
+        path = model_path(role)
         if path != asset_path(model):
             if not path.is_file():
                 raise LocalRuntimeError(f"SURGE_CHAT_MODEL のファイルがありません: {path}")
@@ -194,15 +214,22 @@ def setup() -> None:
 
 def missing() -> list[str]:
     """What setup still has to provide."""
-    names = [_model_path(role).name for role in ROLES if not _model_path(role).is_file()]
+    names = [model_path(role).name for role in ROLES if not model_path(role).is_file()]
     return names + ([] if server_command() else ["llama-server"])
+
+
+def download_size() -> int:
+    """How many bytes setup still has to fetch."""
+    models = [pinned_model(role) for role in ROLES if model_path(role) == asset_path(pinned_model(role))]
+    size = sum(model.size for model in models if not asset_path(model).is_file())
+    return size + (WINDOWS_SERVER.size if server_command() is None and _has_pinned_server() else 0)
 
 
 # --- servers ---------------------------------------------------------------
 
 def _alias(role: str) -> str:
     own = _own_chat_model() if role == "chat" else None
-    identity = hashlib.sha256(own.encode()).hexdigest() if own else ROLES[role][0].sha256
+    identity = hashlib.sha256(own.encode()).hexdigest() if own else pinned_model(role).sha256
     return f"surge-{role}-{identity[:12]}"
 
 
@@ -210,15 +237,19 @@ def _state_file(role: str) -> Path:
     return home() / "run" / f"{role}.json"
 
 
-def running(role: str) -> dict | None:
-    """The {"pid", "port"} of our server, only if it answers under our name."""
+def running(role: str, any_model: bool = False) -> dict | None:
+    """The {"pid", "port"} of our server, only if it answers under our name.
+
+    With `any_model`, a server that still runs a previously chosen model counts too.
+    """
     try:
         state = json.loads(_state_file(role).read_text(encoding="utf-8"))
         with urllib.request.urlopen(f"http://127.0.0.1:{state['port']}/v1/models", timeout=5) as reply:
             names = [model["id"] for model in json.loads(reply.read())["data"]]
     except (OSError, ValueError, KeyError):
         return None
-    return state if _alias(role) in names else None
+    ours = f"surge-{role}-" if any_model else _alias(role)
+    return state if any(name.startswith(ours) for name in names) else None
 
 
 def _free_port() -> int:
@@ -236,11 +267,12 @@ def ensure(role: str) -> str:
     if lacking:
         raise LocalRuntimeError(f"準備ができていません（不足: {', '.join(lacking)}）。"
                                 "先に surge-memory setup を実行してください。")
-    options = ROLES[role][1]
+    stop([role])  # another chat model may have been chosen since it started
+    options = ROLES[role]
     port = _free_port()
     log = home() / "run" / f"{role}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(server_command()), "-m", str(_model_path(role)), "--alias", _alias(role),
+    command = [str(server_command()), "-m", str(model_path(role)), "--alias", _alias(role),
                "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--no-ui",
                "--sleep-idle-seconds", str(IDLE_SECONDS), *options]
     detached = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -271,11 +303,11 @@ def ensure(role: str) -> str:
     raise LocalRuntimeError(f"ローカルモデルを起動できませんでした（{reason}）。記録: {log}")
 
 
-def stop() -> int:
+def stop(roles: Iterable[str] = tuple(ROLES)) -> int:
     """Stop our servers. Returns how many were running."""
     count = 0
-    for role in ROLES:
-        state = running(role)
+    for role in roles:
+        state = running(role, any_model=True)
         if state:
             os.kill(state["pid"], signal.SIGTERM)
             deadline = time.monotonic() + 10

@@ -90,9 +90,17 @@ jobs:
           if (Get-Process llama-server -ErrorAction SilentlyContinue) { throw "servers still running" }
           $prompt = "surge-memory search --lexical 4182`r`nexit" | & "$user\SURGE\start.cmd" | Out-String
           if ($LASTEXITCODE -or $prompt -notmatch "\[\d{4}-\d\d-\d\d\].*4182") { $prompt; throw "start.cmd failed" }
-          Copy-Item "$user\surge-bench.json" $env:GITHUB_WORKSPACE
+          # This machine has 16 GB, so everything above used the 4B model. Try the other choice too.
+          Surge stop
+          $env:SURGE_CHAT_MODEL = "2B"
+          Surge setup
+          Surge bench --output "$user\surge-bench-2B.json"
+          Surge stop
+          $models = "surge-bench.json", "surge-bench-2B.json" | ForEach-Object { (Get-Content "$user\$_" -Encoding utf8 | ConvertFrom-Json).chat_model }
+          if ("$models" -ne "Qwen3.5-4B-Q4_K_M.gguf Qwen3.5-2B-Q4_K_M.gguf") { throw "unexpected models: $models" }
+          Copy-Item "$user\surge-bench*.json" $env:GITHUB_WORKSPACE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: surge-bench-windows-ci
-          path: surge-bench.json
+          path: surge-bench*.json
           if-no-files-found: error

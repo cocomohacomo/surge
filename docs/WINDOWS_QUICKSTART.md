@@ -6,8 +6,15 @@
 ## 必要なもの
 
 - 64ビット版のWindows 10または11（Intel / AMD）
-- メモリ8 GB以上、空き容量 約2.5 GB
-- 初回だけインターネット接続（約1.3 GBを取得）
+- メモリ8 GB以上
+- 空き容量と、初回だけインターネット接続
+
+回答用のモデルは、PCのメモリに合わせて自動で選びます。
+
+| メモリ | モデル | 取得する量 | 必要な空き容量 | 動作中に使うメモリ | 特徴 |
+|---|---|---|---|---|---|
+| 16 GB以上 | Qwen3.5-4B | 約2.8 GB | 約4 GB | 約3 GB | 答えを見つける力が高い |
+| 16 GB未満 | Qwen3.5-2B | 約1.4 GB | 約2.5 GB | 約1.5 GB | 速い。答えが書いてあっても「見つからない」と答えることが増える |
 
 ## 始め方
 
@@ -45,6 +52,8 @@ surge-memory ask "経費精算はいつまで?"
 - **起動できない:** 画面に出る記録ファイルに理由が残ります。会社の管理設定で実行が止められている場合は、管理者への相談が必要です。
 - **`llama-server` のセキュリティ警告が出る:** 通信はPCの中だけなので、外部との通信を許可する必要はありません。
 - **「保存ファイルが壊れています」と出る:** ファイルは変更されていません。バックアップがあれば戻してください。
+- **「答えが見つかりませんでした」と出る:** 下に出る「関連しそうなメモ」に答えが書かれていることがあります。特に2Bのモデルで起こります。
+- **回答が遅い:** 4Bを使っている場合は、次の章の方法で2Bに変えると速くなります。
 - **答えが間違っている:** 小さなモデルなので誤ることがあります。回答の下に出る「参照したメモ」で確かめてください。
 
 ## データの場所と削除
@@ -54,7 +63,8 @@ surge-memory ask "経費精算はいつまで?"
 
 ## 別のモデルやサーバーを使う
 
-- 環境変数 `SURGE_CHAT_MODEL` にGGUFファイルの場所を指定すると、回答用のモデルを差し替えられます。
+- 環境変数 `SURGE_CHAT_MODEL` に `2B` か `4B` を指定すると、回答用のモデルを選べます。`start.cmd` の画面で `set SURGE_CHAT_MODEL=2B` と入力し、続けて `surge-memory setup` を実行します。この指定は画面を閉じるまで有効です。ずっと使う場合は `setx SURGE_CHAT_MODEL 2B` を実行し、画面を開き直します。
+- `SURGE_CHAT_MODEL` にGGUFファイルの場所を指定すると、手持ちのモデルを使えます。
 - `--chat-url` と `--embedding-url` で、すでに動いているOpenAI互換サーバーを使えます。
 - `SURGE_HOME` でモデルの保存先を、`--store` でメモの保存先を変えられます。
 
@@ -65,5 +75,5 @@ surge-memory ask "経費精算はいつまで?"
 | [Python](https://www.python.org/) | 実行環境（同梱） | PSF License |
 | Microsoft Visual C++ ランタイム | 実行環境（同梱） | Microsoft再頒布条件 |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | モデルの実行 | MIT |
-| [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | 回答 | Apache-2.0 |
+| [Qwen3.5-2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) / [4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) | 回答 | Apache-2.0 |
 | [ruri-v3-30m](https://huggingface.co/cl-nagoya/ruri-v3-30m) | 関係するメモの検索 | Apache-2.0 |
