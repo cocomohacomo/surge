@@ -9,6 +9,10 @@ on:
       - "tools/thought_loop_corpus.py"
       - ".github/workflows/thought-loop-benchmark.yml"
 
+concurrency:
+  group: thought-loop-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

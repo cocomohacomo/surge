@@ -120,9 +120,12 @@ def mcnemar(a, b):
 
 def serve(model_path, context):
     threads = os.environ.get("SURGE_MODEL_THREADS", "4")
+    # Without these limits a 2B model takes over 6 GB; the long prompt needs the default to be reusable.
+    small = ["--ctx-checkpoints", "2", "--no-repack"] if context <= 4096 else []
     server = subprocess.Popen([
         os.environ.get("LLAMA_SERVER", "llama-server"), "-m", model_path, "--host", "127.0.0.1",
-        "--port", str(PORT), "-c", str(context), "-np", "1", "--threads", threads, "--jinja", "--cache-ram", "0"],
+        "--port", str(PORT), "-c", str(context), "-np", "1", "--threads", threads, "--jinja", "--cache-ram", "0",
+        *small],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(600):
         if server.poll() is not None:

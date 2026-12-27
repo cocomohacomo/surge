@@ -108,6 +108,8 @@ HAPPENED = Prompt(
 
 # A question without any of these cannot be asking for a number of things or a total.
 QUANTITY = re.compile("何|いく|数|計|総|全部|足|トータル")
+# A question without any of these cannot be asking for a list or a course of events.
+LISTING = re.compile("変|経緯|推移|移り|履歴|歴代|流れ|これまで|今まで|一覧|全部|全て|すべて|それぞれ|挙げ|並べ")
 
 
 class ChatModel(Protocol):
@@ -226,6 +228,8 @@ class ThoughtLoop:
         about, *through, wanted = kind["path"]
         pick = kind["pick"]
         if pick in (COUNT, SUM) and not QUANTITY.search(question):
+            pick = LATEST
+        if pick == LIST and not LISTING.search(question):
             pick = LATEST
         direct = {"ask": question, "about": about, "pick": pick, "follows": False}
         if not through or pick not in (LATEST, FIRST):

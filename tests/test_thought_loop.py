@@ -123,6 +123,11 @@ class ThoughtLoopTests(unittest.TestCase):
         model = ScriptedModel(pick="件数", cues=LEAD)
         self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者は?")["answer"], "鈴木さん")
 
+    def test_a_list_needs_a_question_about_several_values(self):
+        _, memory = self.open()
+        model = ScriptedModel(**HOP, pick="一覧")
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の内線番号は?")["answer"], "2222")
+
     def test_falls_back_to_the_question_when_the_detour_finds_nothing(self):
         _, memory = self.open()
         model = ScriptedModel(through=["責任者"], wanted="名前", cues={"責任者の名前は?|引き継ぐ": "鈴木さん"})

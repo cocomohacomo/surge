@@ -34,8 +34,9 @@ with SemanticCoreBridge("memory.sgj") as core:
     print(ThoughtLoop(LocalChatModel("http://127.0.0.1:8080"), memory).run("「倉庫」の納期は?"))
 ```
 
-Start `llama-server` with an explicit context size and without the RAM prompt
-cache: `llama-server -m model.gguf -c 4096 -np 1 --jinja --cache-ram 0`.
+Start `llama-server` with an explicit context size and limited caches, or a 2B
+model can take over 6 GB:
+`llama-server -m model.gguf -c 4096 -np 1 --jinja --cache-ram 0 --ctx-checkpoints 2 --no-repack`.
 
 ## Limits
 
