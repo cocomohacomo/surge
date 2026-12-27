@@ -318,7 +318,7 @@ int main(int argc, char** argv) {
       std::fill(zero_tail.begin() + static_cast<std::ptrdiff_t>(at), zero_tail.end(), '\0');
       open_with(zero_tail, true);
       auto hole = full.substr(0, uncommitted);
-      const auto end = std::min(at + 16, uncommitted);
+      const auto end = (std::min)(at + 16, uncommitted);  // windows.h defines min
       std::fill(hole.begin() + static_cast<std::ptrdiff_t>(at),
                 hole.begin() + static_cast<std::ptrdiff_t>(end), '\0');
       open_with(hole, true);
