@@ -1581,8 +1581,8 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
     };
     const std::string needle = lower(query);
     auto score_text = [&](const std::string& value) -> int {
-      const std::string hay = lower(value);
       if (needle == "*") return 1;
+      const std::string hay = lower(value);
       if (hay.empty()) return 0;
       if (hay == needle) return 100;
       if (hay.find(needle) != std::string::npos) return 85;
@@ -1650,7 +1650,15 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
       out += "\"";
       return out;
     };
-    struct Hit { int score; std::string kind, id, json; };
+    // Matches are ranked first; only the requested page is rendered to JSON,
+    // so reading every page of a large graph does not render it all each time.
+    struct Hit {
+      int score;
+      std::string kind;
+      const std::string* id;
+      const surge::GraphNode* node;
+      const surge::ScopeSpanRecord* span;
+    };
     std::vector<Hit> hits;
     const auto& graph = handle->graph;
     auto kind_allowed = [&](const std::string& kind) {
@@ -1687,15 +1695,7 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
       }
       return "UNKNOWN";
     };
-    for (const auto& entry : graph.nodes()) {
-      const auto& node = entry.second;
-      // Dormant and archived Questions remain durable but are hidden from ordinary retrieval.
-      if (node.kind == surge::NodeKind::Question &&
-          graph.question_memory_state(node.id) != surge::QuestionMemoryState::Active) continue;
-      const std::string kind = node_kind_text(node.kind);
-      if (!kind_allowed(kind)) continue;
-      int score = std::max(score_text(node.content), score_text(node.id));
-      if (score == 0) continue;
+    auto node_json = [&](const surge::GraphNode& node, const std::string& kind, int score) {
       std::ostringstream item;
       item << "{\"kind\":" << quote(kind) << ",\"id\":" << quote(node.id)
            << ",\"content\":" << quote(node.content) << ",\"score\":" << score
@@ -1742,19 +1742,10 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
              << ",\"ref\":" << quote(other) << "}";
       }
       item << "]}";
-      hits.push_back({score, kind, node.id, item.str()});
-    }
-    for (const auto& entry : graph.scope_spans()) {
-      const auto& record = entry.second;
+      return item.str();
+    };
+    auto span_json = [&](const surge::ScopeSpanRecord& record, int score) {
       const auto& span = record.proposal;
-      if (!kind_allowed("SCOPE_SPAN")) continue;
-      std::string searchable = span.span_id + " " + span.opener.exact_text + " " +
-          span.attribution_ref + " " + span.modality_kind + " " + span.temporal_role +
-          " " + span.parent_ref;
-      for (const auto& ref : span.target_refs) searchable += " " + ref;
-      for (const auto& ref : span.antecedent_refs) searchable += " " + ref;
-      int score = score_text(searchable);
-      if (score == 0) continue;
       std::ostringstream item;
       item << "{\"kind\":\"SCOPE_SPAN\",\"id\":" << quote(span.span_id)
            << ",\"scope_kind\":" << quote([&]() {
@@ -1810,12 +1801,32 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
       item << "],\"source_digest\":" << quote(span.source_digest)
            << ",\"offset_basis\":" << quote(span.offset_basis)
            << ",\"score\":" << score << "}";
-      hits.push_back({score, "SCOPE_SPAN", span.span_id, item.str()});
+      return item.str();
+    };
+    for (const auto& entry : graph.nodes()) {
+      const auto& node = entry.second;
+      // Dormant and archived Questions remain durable but are hidden from ordinary retrieval.
+      if (node.kind == surge::NodeKind::Question &&
+          graph.question_memory_state(node.id) != surge::QuestionMemoryState::Active) continue;
+      const std::string kind = node_kind_text(node.kind);
+      if (!kind_allowed(kind)) continue;
+      const int score = std::max(score_text(node.content), score_text(node.id));
+      if (score != 0) hits.push_back({score, kind, &node.id, &node, nullptr});
+    }
+    if (kind_allowed("SCOPE_SPAN")) for (const auto& entry : graph.scope_spans()) {
+      const auto& span = entry.second.proposal;
+      std::string searchable = span.span_id + " " + span.opener.exact_text + " " +
+          span.attribution_ref + " " + span.modality_kind + " " + span.temporal_role +
+          " " + span.parent_ref;
+      for (const auto& ref : span.target_refs) searchable += " " + ref;
+      for (const auto& ref : span.antecedent_refs) searchable += " " + ref;
+      const int score = score_text(searchable);
+      if (score != 0) hits.push_back({score, "SCOPE_SPAN", &span.span_id, nullptr, &entry.second});
     }
     std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) {
       if (a.score != b.score) return a.score > b.score;
       if (a.kind != b.kind) return a.kind < b.kind;
-      return a.id < b.id;
+      return *a.id < *b.id;
     });
     std::ostringstream result;
     result << "{\"state_version\":" << graph.state_version() << ",\"query\":"
@@ -1829,7 +1840,9 @@ int surge_context_graph_retrieve_page(void* opaque, const char* query, const cha
     const size_t count = std::min(limit, hits.size() - begin);
     for (size_t i = 0; i < count; ++i) {
       if (i) result << ',';
-      result << hits[begin + i].json;
+      const auto& hit = hits[begin + i];
+      result << (hit.node ? node_json(*hit.node, hit.kind, hit.score)
+                          : span_json(*hit.span, hit.score));
     }
     result << "],\"offset\":" << offset << ",\"next_offset\":";
     if (begin + count < hits.size()) result << (begin + count);

@@ -17,7 +17,7 @@ versions and package metadata for each CI wheel build.
 
 | Component | Constraint | Role |
 |---|---|---|
-| setuptools | `>=68` | Build backend |
+| scikit-build-core | `>=0.10,<2` | Build backend |
 | wheel | build-system dependency | Wheel packaging |
 | packaging | `>=24,<27` in development requirements | Parse environment markers and dependency metadata for SBOM generation |
 

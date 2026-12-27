@@ -1,0 +1,331 @@
+"""Downloads and runs the local model servers, so nobody has to do it by hand.
+
+Everything lives under ~/.surge (or SURGE_HOME). Files are pinned by SHA-256.
+Servers listen on 127.0.0.1 only and keep running between commands; they free
+the model's memory after some idle minutes.
+"""
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import json
+import os
+import platform
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+IDLE_SECONDS = 600
+START_TIMEOUT = 180
+FREE_SPACE_MARGIN = 500_000_000
+
+
+class LocalRuntimeError(RuntimeError):
+    """The local models are not ready. The message says what to do."""
+
+
+@dataclass(frozen=True)
+class Asset:
+    filename: str
+    url: str
+    sha256: str
+    size: int  # bytes; shown to the user and used for the free-space check
+
+
+EMBEDDING_MODEL = Asset(
+    "ruri-v3-30m-Q8_0.gguf",
+    "https://huggingface.co/keisuke-miyako/ruri-v3-30m-gguf-q8_0/resolve/"
+    "132d6c09877964a9dfa84ac1ffd415b41e943db8/ruri-v3-30m-Q8_0.gguf",
+    "dae6a66151a3fae4286704cbb906e7202aed69e987f6e230ee431ce1f7d7d08e", 41_569_184)
+CHAT_MODEL = Asset(
+    "Qwen3.5-2B-Q4_K_M.gguf",
+    "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/"
+    "802854bfd388ed92748de119df31327962811548/Qwen3.5-2B-Q4_K_M.gguf",
+    "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", 1_280_835_840)
+WINDOWS_SERVER = Asset("@SERVER@", "@URL@", "@SHA@", 0)
+
+ROLES = {
+    "embedding": (EMBEDDING_MODEL, ["--embeddings", "--pooling", "mean",
+                                    "-c", "2048", "-b", "2048", "-ub", "2048"]),
+    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096"]),
+}
+
+
+def home() -> Path:
+    return Path(os.environ.get("SURGE_HOME") or Path.home() / ".surge")
+
+
+def asset_path(asset: Asset) -> Path:
+    return home() / "downloads" / asset.filename
+
+
+# --- downloading -----------------------------------------------------------
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        while chunk := stream.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _show(name: str, done: int, total: int) -> None:
+    if sys.stderr.isatty():
+        print(f"\r  {name}: {done / 1e6:,.0f} / {total / 1e6:,.0f} MB", end="", file=sys.stderr)
+
+
+def download(asset: Asset) -> Path:
+    """Fetch and verify one file. An interrupted download continues where it stopped."""
+    target = asset_path(asset)
+    if target.is_file():
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    done = part.stat().st_size if part.is_file() else 0
+    if shutil.disk_usage(target.parent).free < asset.size - done + FREE_SPACE_MARGIN:
+        raise LocalRuntimeError(f"{target.parent} の空き容量が足りません。"
+                                f"{asset.filename} には約{asset.size / 1e9:.1f} GBが必要です。")
+    if done < asset.size:
+        request = urllib.request.Request(asset.url, headers={
+            "User-Agent": "surge-memory", **({"Range": f"bytes={done}-"} if done else {})})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as reply:
+                if done and reply.status != 206:  # the server sent the whole file again
+                    done = 0
+                with open(part, "ab" if done else "wb") as stream:
+                    while chunk := reply.read(1 << 20):
+                        stream.write(chunk)
+                        done += len(chunk)
+                        _show(asset.filename, done, asset.size)
+        except (OSError, urllib.error.URLError) as exc:
+            raise LocalRuntimeError(
+                f"{asset.filename} を取得できませんでした（{exc}）。もう一度実行すると続きから再開します。\n"
+                f"社内ネットワークで止められる場合は、{asset.url} を別の方法で取得し、\n"
+                f"{target} に置いてから surge-memory setup を実行してください。") from exc
+        finally:
+            if sys.stderr.isatty():
+                print(file=sys.stderr)
+    if _sha256(part) != asset.sha256:
+        part.unlink()
+        raise LocalRuntimeError(f"{asset.filename} の内容が想定と異なるため破棄しました。もう一度実行してください。")
+    part.replace(target)
+    return target
+
+
+def server_command() -> Path | None:
+    """llama-server from LLAMA_SERVER, from setup, or from PATH."""
+    configured = os.environ.get("LLAMA_SERVER")
+    if configured:
+        return Path(configured)
+    if _has_pinned_server():
+        installed = home() / "llama.cpp" / WINDOWS_SERVER.sha256[:12] / "llama-server.exe"
+        if installed.is_file():
+            return installed
+    found = shutil.which("llama-server")
+    return Path(found) if found else None
+
+
+def _has_pinned_server() -> bool:
+    return sys.platform == "win32" and platform.machine().upper() == "AMD64"
+
+
+def _install_server() -> None:
+    folder = home() / "llama.cpp" / WINDOWS_SERVER.sha256[:12]
+    if (folder / "llama-server.exe").is_file():
+        return
+    archive = download(WINDOWS_SERVER)
+    staging = folder.with_name(folder.name + ".part")
+    shutil.rmtree(staging, ignore_errors=True)
+    with zipfile.ZipFile(archive) as bundle:
+        bundle.extractall(staging)
+    executable, = staging.rglob("llama-server.exe")
+    shutil.rmtree(folder, ignore_errors=True)
+    executable.parent.replace(folder)
+    shutil.rmtree(staging, ignore_errors=True)
+
+
+def setup() -> None:
+    """Download whatever is missing and check files that were placed by hand."""
+    for model, _ in ROLES.values():
+        path = asset_path(model)
+        if path.is_file() and _sha256(path) != model.sha256:
+            raise LocalRuntimeError(f"{path} の内容が想定と異なります。削除してからもう一度実行してください。")
+        download(model)
+    if server_command() is None:
+        if not _has_pinned_server():
+            raise LocalRuntimeError("llama-server が見つかりません。llama.cpp を導入し、PATH に追加するか、"
+                                    "環境変数 LLAMA_SERVER に場所を指定してください。")
+        _install_server()
+
+
+def missing() -> list[str]:
+    """What setup still has to provide."""
+    names = [model.filename for model, _ in ROLES.values() if not asset_path(model).is_file()]
+    return names + ([] if server_command() else ["llama-server"])
+
+
+# --- servers ---------------------------------------------------------------
+
+def _alias(role: str) -> str:
+    return f"surge-{role}-{ROLES[role][0].sha256[:12]}"
+
+
+def _state_file(role: str) -> Path:
+    return home() / "run" / f"{role}.json"
+
+
+def running(role: str) -> dict | None:
+    """The {"pid", "port"} of our server, only if it answers under our name."""
+    try:
+        state = json.loads(_state_file(role).read_text(encoding="utf-8"))
+        with urllib.request.urlopen(f"http://127.0.0.1:{state['port']}/v1/models", timeout=5) as reply:
+            names = [model["id"] for model in json.loads(reply.read())["data"]]
+    except (OSError, ValueError, KeyError):
+        return None
+    return state if _alias(role) in names else None
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def ensure(role: str) -> str:
+    """Return the base URL of the server for `role`, starting it when needed."""
+    state = running(role)
+    if state:
+        return f"http://127.0.0.1:{state['port']}"
+    lacking = missing()
+    if lacking:
+        raise LocalRuntimeError(f"準備ができていません（不足: {', '.join(lacking)}）。"
+                                "先に surge-memory setup を実行してください。")
+    model, options = ROLES[role]
+    port = _free_port()
+    log = home() / "run" / f"{role}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    command = [str(server_command()), "-m", str(asset_path(model)), "--alias", _alias(role),
+               "--host", "127.0.0.1", "--port", str(port), "-np", "1", "--no-webui",
+               "--sleep-idle-seconds", str(IDLE_SECONDS), *options]
+    detached = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+                if sys.platform == "win32" else {"start_new_session": True})
+    print("ローカルモデルを起動しています...", file=sys.stderr)
+    with open(log, "wb") as output:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output,
+                                   stderr=subprocess.STDOUT, **detached)
+    deadline = time.monotonic() + START_TIMEOUT
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            break
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2).read()
+        except OSError:
+            time.sleep(0.3)
+            continue
+        _state_file(role).write_text(json.dumps({"pid": process.pid, "port": port}), encoding="utf-8")
+        return f"http://127.0.0.1:{port}"
+    if process.poll() is None:
+        process.kill()
+        reason = f"{START_TIMEOUT}秒以内に起動しませんでした"
+    elif process.returncode & 0xFFFFFFFF == 0xC0000135:  # STATUS_DLL_NOT_FOUND
+        reason = ("Microsoft Visual C++ 再頒布可能パッケージ（x64）が必要です: "
+                  "https://aka.ms/vs/17/release/vc_redist.x64.exe")
+    else:
+        reason = f"終了コード {process.returncode}"
+    raise LocalRuntimeError(f"ローカルモデルを起動できませんでした（{reason}）。記録: {log}")
+
+
+def stop() -> int:
+    """Stop our servers. Returns how many were running."""
+    count = 0
+    for role in ROLES:
+        state = running(role)
+        if state:
+            os.kill(state["pid"], signal.SIGTERM)
+            count += 1
+        _state_file(role).unlink(missing_ok=True)
+    return count
+
+
+# --- about this PC ---------------------------------------------------------
+
+def peak_memory_mib(pid: int) -> int | None:
+    """Largest physical memory a process has used so far."""
+    if sys.platform != "win32":
+        try:
+            lines = Path(f"/proc/{pid}/status").read_text().splitlines()
+        except OSError:
+            return None
+        return next((int(line.split()[1]) // 1024 for line in lines if line.startswith("VmHWM")), None)
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32),
+                    *((name, ctypes.c_size_t) for name in (
+                        "peak_working_set", "working_set", "peak_paged_pool", "paged_pool",
+                        "peak_nonpaged_pool", "nonpaged_pool", "pagefile", "peak_pagefile"))]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    kernel.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(Counters), ctypes.c_uint32]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel.OpenProcess(0x1000, 0, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        counters = Counters(cb=ctypes.sizeof(Counters))
+        ok = kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
+        return counters.peak_working_set >> 20 if ok else None
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _memory_mib() -> tuple[int, int] | None:
+    """(total, available) physical memory."""
+    if sys.platform == "win32":
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32),
+                        *((name, ctypes.c_uint64) for name in (
+                            "total", "available", "total_page", "available_page",
+                            "total_virtual", "available_virtual", "extended"))]
+        status = Status(length=ctypes.sizeof(Status))
+        if not ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+        return status.total >> 20, status.available >> 20
+    try:
+        lines = Path("/proc/meminfo").read_text().splitlines()
+    except OSError:
+        return None
+    values = {line.split(":")[0]: int(line.split()[1]) // 1024 for line in lines}
+    return values["MemTotal"], values["MemAvailable"]
+
+
+def _cpu_name() -> str:
+    if sys.platform == "win32":
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+    try:
+        lines = Path("/proc/cpuinfo").read_text().splitlines()
+    except OSError:
+        return platform.processor()
+    return next((line.split(":", 1)[1].strip() for line in lines if line.startswith("model name")),
+                platform.processor())
+
+
+def machine() -> dict:
+    """CPU, memory and OS only: nothing that identifies the person or the PC."""
+    memory = _memory_mib()
+    return {"cpu": _cpu_name(), "logical_cpus": os.cpu_count(),
+            "memory_mib": memory and memory[0], "available_memory_mib": memory and memory[1],
+            "os": f"{platform.system()} {platform.release()} {platform.version()}",
+            "python": platform.python_version()}

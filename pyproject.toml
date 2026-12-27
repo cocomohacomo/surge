@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["scikit-build-core>=0.10,<2"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "surge-framework"
@@ -20,21 +20,18 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: C++",
-  "Operating System :: OS Independent",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
 ]
 
 [project.scripts]
 surge-memory = "surge_adapter.memory_cli:main"
 
-[tool.setuptools]
-packages = ["surge_adapter"]
-include-package-data = true
-
-[tool.setuptools.data-files]
-"share/surge/schemas" = [
-  "schemas/surge-v0.9-input.schema.json",
-  "schemas/surge-v0.9-proposal.schema.json",
-  "schemas/surge-v0.9-compact-model.schema.json",
-  "schemas/projection-batch-v0.1.schema.json",
-  "schemas/surge-v1.1-projection.schema.json",
-]
+[tool.scikit-build]
+minimum-version = "0.10"
+# The Core is loaded with ctypes, so one wheel serves every Python version.
+wheel.py-api = "py3"
+wheel.packages = ["surge_adapter"]
+build.targets = ["surge_core"]
+install.components = ["python"]

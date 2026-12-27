@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
+if(POLICY CMP0091)
+  cmake_policy(SET CMP0091 NEW)
+endif()
 project(surge_core VERSION 0.9.11 LANGUAGES CXX)
 
 include(GNUInstallDirs)
@@ -17,6 +20,11 @@ endif()
 option(SURGE_ENABLE_SANITIZERS "Build all targets with AddressSanitizer and UBSan" OFF)
 option(SURGE_BUILD_FUZZERS "Build libFuzzer targets (Clang only)" OFF)
 option(SURGE_BUILD_BENCHMARKS "Build opt-in performance benchmarks" OFF)
+
+if(SKBUILD)
+  # The wheel must load on a PC without the Visual C++ redistributable.
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
 
 if(SURGE_ENABLE_SANITIZERS)
   if(MSVC)
@@ -60,6 +68,15 @@ install(FILES
   ${CMAKE_CURRENT_BINARY_DIR}/SurgeConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/SurgeConfigVersion.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Surge)
+
+if(SKBUILD)
+  # `pip install` and wheels put the Core and schemas inside the package.
+  install(FILES $<TARGET_FILE:surge_core> DESTINATION surge_adapter
+    RENAME ${CMAKE_SHARED_LIBRARY_PREFIX}surge_core${CMAKE_SHARED_LIBRARY_SUFFIX}
+    COMPONENT python)
+  install(DIRECTORY schemas/ DESTINATION surge_adapter/schemas COMPONENT python
+    FILES_MATCHING PATTERN "*.json")
+endif()
 
 if(SURGE_BUILD_BENCHMARKS)
   add_executable(surge_journal_bench benchmarks/event_journal_bench.cpp)

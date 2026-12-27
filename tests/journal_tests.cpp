@@ -315,6 +315,20 @@ int main(int argc, char** argv) {
     CHECK(rejected.error == "JOURNAL_RESOURCE_LIMIT_EXCEEDED");
     CHECK(payload_limited.state_version() == 0);
   }
+  {
+    // Paths are UTF-8, so a Japanese user folder on Windows must work.
+    const auto japanese = root / std::filesystem::u8path(u8"\u5c71\u7530 \u592a\u90ce") /
+        std::filesystem::u8path(u8"\u8a18\u61b6.sgj");
+    {
+      EventJournal journal(japanese.u8string());
+      CHECK(journal.open());
+      CHECK(journal.commit("tx", "idem", 0, {{"event", "TEST", "x"}}).committed);
+    }
+    CHECK(std::filesystem::exists(japanese));
+    EventJournal reopened(japanese.u8string());
+    CHECK(reopened.open());
+    CHECK(reopened.state_version() == 1);
+  }
   std::filesystem::remove_all(root);
   std::cout << "SURGE EventJournal tests: sync uncertainty recovery passed\n";
 }
