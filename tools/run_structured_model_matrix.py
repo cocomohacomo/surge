@@ -22,6 +22,8 @@ OUT = Path(os.environ.get("SURGE_MODEL_MATRIX_REPORT", ROOT / "model-matrix.json
 COMPLETION_CLI = os.environ.get("LLAMA_COMPLETION_CLI", "llama-completion")
 TIMEOUT_SECONDS = 240
 MAX_GENERATION_TOKENS = 768
+# Without an explicit limit llama.cpp allocates the model's full training context.
+CONTEXT_TOKENS = 4096
 GENERATION_TEMPERATURE = 0.2
 GENERATION_TOP_K = 0
 DEFAULT_JSON_MAX_RETRIES = 1
@@ -291,7 +293,7 @@ def build_completion_command(model_path, prompt_path, cli_path=None, threads=Non
         raise ValueError("threads must be a positive integer")
     return [
         "/usr/bin/time", "-v", binary, "-m", str(model_path), "-f", prompt_file,
-        "-n", str(MAX_GENERATION_TOKENS), "--temp", str(GENERATION_TEMPERATURE),
+        "-n", str(MAX_GENERATION_TOKENS), "-c", str(CONTEXT_TOKENS), "--temp", str(GENERATION_TEMPERATURE),
         "--top-k", str(GENERATION_TOP_K), "--threads", str(thread_count),
         "--no-conversation", "--no-display-prompt", "--simple-io",
         "--json-schema-file", str(SCHEMA_PATH),
@@ -709,7 +711,7 @@ def main():
                 "ggml_openmp": True, "target": "llama-completion",
             },
             "generation": {
-                "max_tokens": MAX_GENERATION_TOKENS,
+                "max_tokens": MAX_GENERATION_TOKENS, "context_tokens": CONTEXT_TOKENS,
                 "temperature": GENERATION_TEMPERATURE,
                 "top_k": GENERATION_TOP_K,
                 "timeout_seconds": TIMEOUT_SECONDS,

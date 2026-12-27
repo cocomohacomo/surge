@@ -14,7 +14,7 @@ bool MinimalProjectionAdmission::validate(const MinimalProjectionEnvelope& e, st
     error = "MISSING_REQUIRED_ENVELOPE_METADATA"; return false;
   }
   if (e.projection.information.empty() ||
-      e.projection.information.find_first_not_of(" \\t\\r\\n") == std::string::npos) {
+      e.projection.information.find_first_not_of(" \t\r\n") == std::string::npos) {
     error = "INFORMATION_MUST_NOT_BE_BLANK"; return false;
   }
   if (e.projection.has_target_cluster && e.projection.target_cluster.empty()) {

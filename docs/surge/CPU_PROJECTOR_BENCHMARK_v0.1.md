@@ -1,4 +1,4 @@
-# SURGE CPU Minimal Projector Benchmark v0.2
+# SURGE CPU Minimal Projector Benchmark v0.3
 
 ## Purpose
 
@@ -27,7 +27,8 @@ Model weights are downloaded at benchmark time and are not committed to the repo
 
 - CPU-only llama.cpp runtime
 - 2 threads by default
-- Maximum 64 generated tokens per case
+- Maximum 128 generated tokens per case, in a 2,048-token context
+- Decoding constrained to the projection schema; Qwen3 reasoning is disabled
 - Temperature 0 and top-k 1
 - Bounded candidate inventory supplied in the prompt
 - No retry loop and no semantic repair
@@ -57,7 +58,8 @@ A production Projector profile must declare its own stable score semantics.
 
 A model output is valid only if it contains exactly the three contract keys,
 echoes the input exactly, selects a supplied cluster ID or null, and returns an
-integer score in the benchmark range. Target accuracy is reported separately
+integer score in the benchmark range. Decoding is schema-constrained, so any
+invalid projection fails the run as a harness error. Target accuracy is reported separately
 from structural validity.
 
 These five synthetic cases are a smoke test, not a statistically valid Japanese

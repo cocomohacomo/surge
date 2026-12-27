@@ -1,6 +1,6 @@
 #include "surge/language_runtime.hpp"
 #include "surge/sha256.hpp"
-#include <cassert>
+#include "test_support.hpp"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -23,37 +23,37 @@ int main() {
   LanguageSetManifest malformed_digest = ja;
   malformed_digest.language_set_id = "bad-digest";
   malformed_digest.digest = "sha256:not-a-digest";
-  assert(!runtime.install_manifest(malformed_digest, error));
-  assert(error == "LANGUAGE_SET_MANIFEST_INVALID");
-  assert(runtime.installed_count() == 0);
-  assert(runtime.install_manifest(ja, error));
-  assert(runtime.install_manifest(en, error));
-  assert(runtime.installed_count() == 2);
-  assert(!runtime.activate_at_boundary("session-1", "ja-JP", "1.0.0", false, error));
-  assert(error == "LANGUAGE_SWITCH_REQUIRES_SESSION_BOUNDARY");
-  assert(runtime.activate_at_boundary("session-1", "ja-JP", "1.0.0", true, error));
+  CHECK(!runtime.install_manifest(malformed_digest, error));
+  CHECK(error == "LANGUAGE_SET_MANIFEST_INVALID");
+  CHECK(runtime.installed_count() == 0);
+  CHECK(runtime.install_manifest(ja, error));
+  CHECK(runtime.install_manifest(en, error));
+  CHECK(runtime.installed_count() == 2);
+  CHECK(!runtime.activate_at_boundary("session-1", "ja-JP", "1.0.0", false, error));
+  CHECK(error == "LANGUAGE_SWITCH_REQUIRES_SESSION_BOUNDARY");
+  CHECK(runtime.activate_at_boundary("session-1", "ja-JP", "1.0.0", true, error));
   LanguageSetManifest active;
-  assert(runtime.active_manifest("session-1", active, error));
-  assert(active.language_set_id == "ja-JP");
-  assert(!runtime.uninstall("ja-JP", "1.0.0", error));
-  assert(error == "LANGUAGE_SET_PINNED_BY_SESSION");
-  assert(!runtime.activate_at_boundary("session-2", "en-US", "1.0.0", true, error));
-  assert(error == "LANGUAGE_SESSION_BUDGET_EXCEEDED");
-  assert(runtime.activate_at_boundary("session-1", "en-US", "1.0.0", true, error));
-  assert(runtime.active_manifest("session-1", active, error));
-  assert(active.language_set_id == "en-US");
-  assert(runtime.release_session("session-1"));
-  assert(runtime.uninstall("ja-JP", "1.0.0", error));
+  CHECK(runtime.active_manifest("session-1", active, error));
+  CHECK(active.language_set_id == "ja-JP");
+  CHECK(!runtime.uninstall("ja-JP", "1.0.0", error));
+  CHECK(error == "LANGUAGE_SET_PINNED_BY_SESSION");
+  CHECK(!runtime.activate_at_boundary("session-2", "en-US", "1.0.0", true, error));
+  CHECK(error == "LANGUAGE_SESSION_BUDGET_EXCEEDED");
+  CHECK(runtime.activate_at_boundary("session-1", "en-US", "1.0.0", true, error));
+  CHECK(runtime.active_manifest("session-1", active, error));
+  CHECK(active.language_set_id == "en-US");
+  CHECK(runtime.release_session("session-1"));
+  CHECK(runtime.uninstall("ja-JP", "1.0.0", error));
   LanguageSetManifest oversized = en;
   oversized.language_set_id = "too-large";
   oversized.resident_bytes = 900;
-  assert(!runtime.install_manifest(oversized, error));
-  assert(error == "LANGUAGE_SET_RESOURCE_BUDGET_EXCEEDED");
+  CHECK(!runtime.install_manifest(oversized, error));
+  CHECK(error == "LANGUAGE_SET_RESOURCE_BUDGET_EXCEEDED");
   LanguageSetManifest oversized_input = ja;
   oversized_input.language_set_id = "oversized-input";
   oversized_input.max_input_bytes = limits.max_input_bytes + 1;
-  assert(!runtime.install_manifest(oversized_input, error));
-  assert(error == "LANGUAGE_SET_MANIFEST_INVALID");
+  CHECK(!runtime.install_manifest(oversized_input, error));
+  CHECK(error == "LANGUAGE_SET_MANIFEST_INVALID");
   {
     ResourceBudget budget({512, 64, 16, 8, 64, 128});
     LanguageRuntimeRegistry bounded(budget, limits);
@@ -61,24 +61,24 @@ int main() {
     pack.language_set_id = "ja-budget";
     pack.resident_bytes = 400;
     pack.scratch_bytes = 64;
-    assert(bounded.install_manifest(pack, error));
-    assert(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 400);
-    assert(bounded.activate_at_boundary("bounded-session", "ja-budget", "1.0.0", true, error));
-    assert(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::TransientBytes)] == 64);
+    CHECK(bounded.install_manifest(pack, error));
+    CHECK(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 400);
+    CHECK(bounded.activate_at_boundary("bounded-session", "ja-budget", "1.0.0", true, error));
+    CHECK(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::TransientBytes)] == 64);
     LanguageSetManifest second = pack;
     second.language_set_id = "en-budget";
     second.resident_bytes = 100;
-    assert(bounded.install_manifest(second, error));
-    assert(!bounded.activate_at_boundary("bounded-session", "en-budget", "1.0.0", true, error));
+    CHECK(bounded.install_manifest(second, error));
+    CHECK(!bounded.activate_at_boundary("bounded-session", "en-budget", "1.0.0", true, error));
     LanguageSetManifest still_active;
-    assert(bounded.active_manifest("bounded-session", still_active, error));
-    assert(still_active.language_set_id == "ja-budget");
-    assert(bounded.release_session("bounded-session"));
-    assert(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::TransientBytes)] == 0);
-    assert(bounded.uninstall("ja-budget", "1.0.0", error));
-    assert(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 100);
-    assert(bounded.uninstall("en-budget", "1.0.0", error));
-    assert(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 0);
+    CHECK(bounded.active_manifest("bounded-session", still_active, error));
+    CHECK(still_active.language_set_id == "ja-budget");
+    CHECK(bounded.release_session("bounded-session"));
+    CHECK(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::TransientBytes)] == 0);
+    CHECK(bounded.uninstall("ja-budget", "1.0.0", error));
+    CHECK(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 100);
+    CHECK(bounded.uninstall("en-budget", "1.0.0", error));
+    CHECK(budget.snapshot().used[static_cast<std::size_t>(ResourceKind::ResidentBytes)] == 0);
   }
 
   {
@@ -96,28 +96,28 @@ int main() {
     package.unpacked_bytes = payload.size();
     package.resources = {{"data/lexicon.bin", "lexicon", sha256_hex(payload),
                           payload.size(), true}};
-    assert(verify_language_package_directory(root.string(), package, limits, error));
+    CHECK(verify_language_package_directory(root.string(), package, limits, error));
     LanguageRuntimeRegistry verified_runtime(limits);
-    assert(!verified_runtime.install_manifest(package, error));
-    assert(error == "LANGUAGE_PACKAGE_VERIFICATION_REQUIRED");
-    assert(verified_runtime.install_verified_package(root.string(), package, error));
-    assert(verified_runtime.installed_count() == 1);
-    assert(verified_runtime.uninstall("ja-JP", "1.0.0", error));
+    CHECK(!verified_runtime.install_manifest(package, error));
+    CHECK(error == "LANGUAGE_PACKAGE_VERIFICATION_REQUIRED");
+    CHECK(verified_runtime.install_verified_package(root.string(), package, error));
+    CHECK(verified_runtime.installed_count() == 1);
+    CHECK(verified_runtime.uninstall("ja-JP", "1.0.0", error));
 
     {
       std::ofstream out(root / "data" / "lexicon.bin", std::ios::binary | std::ios::trunc);
       out << "tampered";
     }
-    assert(!verify_language_package_directory(root.string(), package, limits, error));
-    assert(error == "LANGUAGE_PACKAGE_RESOURCE_SIZE_MISMATCH" ||
+    CHECK(!verify_language_package_directory(root.string(), package, limits, error));
+    CHECK(error == "LANGUAGE_PACKAGE_RESOURCE_SIZE_MISMATCH" ||
            error == "LANGUAGE_PACKAGE_RESOURCE_DIGEST_MISMATCH");
     package.resources[0].path = "../outside.bin";
-    assert(!verify_language_package_directory(root.string(), package, limits, error));
-    assert(error == "LANGUAGE_PACKAGE_RESOURCE_DESCRIPTOR_INVALID");
+    CHECK(!verify_language_package_directory(root.string(), package, limits, error));
+    CHECK(error == "LANGUAGE_PACKAGE_RESOURCE_DESCRIPTOR_INVALID");
     package.resources[0].path = "data/lexicon.bin";
     package.resources[0].kind = "native_module";
-    assert(!verify_language_package_directory(root.string(), package, limits, error));
-    assert(error == "LANGUAGE_PACKAGE_RESOURCE_DESCRIPTOR_INVALID");
+    CHECK(!verify_language_package_directory(root.string(), package, limits, error));
+    CHECK(error == "LANGUAGE_PACKAGE_RESOURCE_DESCRIPTOR_INVALID");
     fs::remove_all(root);
   }
   return 0;
