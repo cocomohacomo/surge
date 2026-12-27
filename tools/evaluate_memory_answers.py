@@ -29,6 +29,10 @@ from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
 FIXTURES = ROOT / "tests/fixtures/semantic"
 THREADS = os.environ.get("SURGE_MODEL_THREADS", "4")
+# Failures seen in real use: question, notes in ranked order, accepted answers.
+REPORTED = [("経費の申請はいつまでに出せばいい？", ["経費精算の締め日は毎月25日。"], ["25日"]),
+            ("経費の申請はいつまでに出せばいい？", ["経費精算の締め日は毎月25日。", "領収書は電子データで提出する。",
+                                         "経費精算の承認者が課長に変わった。"], ["25日"])]
 EMBEDDING = ("keisuke-miyako/ruri-v3-30m-gguf-q8_0", None)
 CHAT = {"qwen3.5-2b": ("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"),
         "lfm3-1.7b": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")}
@@ -136,6 +140,11 @@ def run(output, model, splits):
             report["answers"][split] = {**share(correct), "by_kind": by_kind(asked, correct),
                                         "median_seconds": round(median(seconds), 2),
                                         "peak_rss_mib": peak_rss_mib(chat_pid)}
+        report["reported"] = []
+        for question, texts, accept in REPORTED:
+            reply = answer(question, [{"date": "2026-01-01", "text": t} for t in texts], chat_url)
+            report["reported"].append({"question": question, "notes": len(texts), "answer": reply["answer"],
+                                       "correct": is_correct({"kind": "wording", "accept": accept}, reply)})
     rows = report.pop("rows")
     print(json.dumps(report, ensure_ascii=False, indent=1))
     for row in rows:
