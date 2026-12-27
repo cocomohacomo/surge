@@ -25,7 +25,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import (  # noqa: E402
-    ANSWER_SCHEMA, ANSWER_SYSTEM, LocalChatModel, ThoughtLoop)
+    ANSWER_SCHEMA, ANSWER_SYSTEM, LocalChatModel, ThoughtLoop, as_answer)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -41,6 +41,7 @@ MODELS = {
 METHODS = {
     "tail": {"context": 4096, "window": 3600},      # newest records only
     "search": {"context": 4096, "window": 3600},    # best matches, one call
+    "search_quote": {"context": 4096, "window": 3600, "quote": True},  # quotes the facts before answering
     "loop_plain": {"context": 4096},                # loop, but the model settles the answer
     "loop_surge": {"context": 4096},
     "full": {"context": 32768, "window": None},     # everything in one long prompt
@@ -50,9 +51,17 @@ METHODS = {
 class PlainNotesLoop(ThoughtLoop):
     """Ablation: the same steps, but the model settles the answer from the notes by itself."""
 
-    def _answer(self, question, steps, values):
-        return self.model.complete(
-            ANSWER_SYSTEM, f"情報:\n{self.notes(steps)}\n\n質問: {question}", ANSWER_SCHEMA, 200)
+    def _answer(self, question, steps, value):
+        return self._word(question, steps)
+
+
+QUOTE_SYSTEM = ANSWER_SYSTEM.replace("answer には", "先に quotes に関係するメモの内容を書き出します。answer には")
+for _answer, _quotes in (("上野さん", '"4/2 青木さん","6/1 上野さんに代わった"'), ("9月3日", '"4/2 発表会は9月3日"'), ("なし", "")):
+    QUOTE_SYSTEM = QUOTE_SYSTEM.replace(f'{{"answer":"{_answer}"}}', f'{{"quotes":[{_quotes}],"answer":"{_answer}"}}')
+QUOTE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["quotes", "answer"],
+    "properties": {"quotes": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 40}},
+                   **ANSWER_SCHEMA["properties"]}}
 
 
 def line(record):
@@ -63,7 +72,7 @@ def one_call(model, memory, question, method):
     window = METHODS[method]["window"]
     keys = sorted(memory.records)
     if window is not None:
-        order = memory.search(question) if method == "search" else keys[::-1]
+        order = memory.search(question) if method.startswith("search") else keys[::-1]
         chosen, used = [], 0
         for key in order:
             used += len(line(memory.records[key]))
@@ -72,7 +81,10 @@ def one_call(model, memory, question, method):
             chosen.append(key)
         keys = sorted(chosen)
     text = "\n".join(line(memory.records[k]) for k in keys)
-    return model.complete(ANSWER_SYSTEM, f"情報:\n{text}\n\n質問: {question}", ANSWER_SCHEMA, 200)
+    quote = METHODS[method].get("quote")
+    return as_answer(model.complete(
+        QUOTE_SYSTEM if quote else ANSWER_SYSTEM, f"情報:\n{text}\n質問: {question}",
+        QUOTE_SCHEMA if quote else ANSWER_SCHEMA, 600 if quote else 200))
 
 
 # --- scoring ---------------------------------------------------------------
@@ -122,7 +134,7 @@ def serve(model_path, context):
     threads = os.environ.get("SURGE_MODEL_THREADS", "4")
     server = subprocess.Popen([
         os.environ.get("LLAMA_SERVER", "llama-server"), "-m", model_path, "--host", "127.0.0.1",
-        "--port", str(PORT), "-c", str(context), "-np", "1", "--threads", threads, "--jinja"],
+        "--port", str(PORT), "-c", str(context), "-np", "1", "--threads", threads, "--jinja", "--cache-ram", "0"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(600):
         if server.poll() is not None:
@@ -161,7 +173,7 @@ def answer_all(model, method, split, seed):
             seconds = time.perf_counter() - started
             if loop:
                 run = memory.run_id(case["question"])
-                trace = [{"ask": s["ask"], "pick": s["pick"], "findings": [
+                trace = [{"ask": s["ask"], "about": s["about"], "pick": s["pick"], "findings": [
                     f"{f['date']} {f['value']}{'' if f['current'] else ' (old)'}"
                     for f in memory.findings(s["id"])]} for s in memory.steps(run)]
             calls = model.calls[first:]
@@ -171,7 +183,7 @@ def answer_all(model, method, split, seed):
                    "prompt_tokens": sum(c.get("prompt_n", 0) + c.get("cache_n", 0) for c in calls),
                    "evaluated_tokens": sum(c.get("prompt_n", 0) for c in calls),
                    "generated_tokens": sum(c.get("predicted_n", 0) for c in calls),
-                   "trace": trace, "replies": [c["reply"] for c in calls] if loop else None, "error": error}
+                   "trace": trace, "replies": [c["reply"] for c in calls], "error": error}
 
 
 def run(name, method, split, seeds, output):

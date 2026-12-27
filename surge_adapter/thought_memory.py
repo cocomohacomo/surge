@@ -132,10 +132,10 @@ class ThoughtMemory:
         return [{"id": q["id"], "read": status.get(q["id"] + "/aspect") == "RESOLVED",
                  **json.loads(q["content"])} for q in self._nodes(run + "/step/", "QUESTION")]
 
-    def add_step(self, run: str, number: int, ask: str, pick: str) -> dict[str, Any]:
+    def add_step(self, run: str, number: int, ask: str, about: str, pick: str) -> dict[str, Any]:
         if pick not in PICKS:
             raise ValueError("THOUGHT_PICK_INVALID")
-        key, step = f"{run}/step/{number:02d}", {"ask": ask, "pick": pick}
+        key, step = f"{run}/step/{number:02d}", {"ask": ask, "about": about, "pick": pick}
         self._commit(key, [
             {"id": key, "kind": "QUESTION", "content": json.dumps(step, ensure_ascii=False)},
             {"id": key + "/aspect", "kind": "QUESTION_ASPECT", "content": ask, "references": [key]},
