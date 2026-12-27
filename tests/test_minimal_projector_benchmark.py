@@ -1,6 +1,10 @@
 import unittest
 
-from tools.benchmark_cpu_projectors import CASES, MAX_TOKENS, make_prompt, validate_projection
+from pathlib import Path
+
+from tools.benchmark_cpu_projectors import (
+    CASES, MAX_TOKENS, build_command, make_prompt, projection_schema, validate_projection,
+)
 
 
 class MinimalProjectorBenchmarkTests(unittest.TestCase):
@@ -14,7 +18,23 @@ class MinimalProjectorBenchmarkTests(unittest.TestCase):
         self.assertNotIn("relations", prompt)
 
     def test_generation_budget_is_small(self):
-        self.assertLessEqual(MAX_TOKENS, 64)
+        self.assertLessEqual(MAX_TOKENS, 128)
+
+    def test_command_is_noninteractive_constrained_and_memory_bounded(self):
+        command = build_command(Path("model.gguf"), "qwen3", CASES[0])
+        self.assertTrue(command[2].endswith("llama-completion"))
+        self.assertIn("--no-conversation", command)
+        self.assertIn("--json-schema", command)
+        self.assertEqual(command[command.index("-c") + 1], "2048")
+
+    def test_reasoning_is_closed_only_for_qwen3(self):
+        self.assertTrue(make_prompt("qwen3", CASES[0]).endswith("</think>\n\n"))
+        self.assertNotIn("<think>", make_prompt("chatml", CASES[0]))
+
+    def test_schema_offers_every_candidate_and_no_candidate(self):
+        schema = projection_schema(CASES[0])
+        self.assertEqual(schema["properties"]["target_cluster"]["enum"],
+                         ["cluster-dog", "cluster-cat", None])
 
     def test_accepts_exact_minimal_projection(self):
         value = {"information": "柴犬", "target_cluster": "cluster-dog", "distance": 92}

@@ -18,9 +18,12 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("SURGE_MODEL_BENCH_DIR", "model-bench"))
 REPORT = Path(os.environ.get("SURGE_MODEL_BENCH_REPORT", ROOT / "minimal-projector-report.json"))
-LLAMA_CLI = os.environ.get("LLAMA_CLI", "llama-cli")
+# llama-cli is interactive and mixes its banner into stdout; use llama-completion.
+LLAMA_CLI = os.environ.get("LLAMA_COMPLETION_CLI", "llama-completion")
 THREADS = max(1, int(os.environ.get("SURGE_MODEL_THREADS", "2")))
-MAX_TOKENS = 64
+MAX_TOKENS = 128
+# Without an explicit limit llama.cpp allocates the model's full training context.
+CONTEXT_TOKENS = 2048
 
 MODELS = [
     {"name": "qwen3-0.6b-q4_k_m", "repo": "gvij/qwen3-0.6b-gguf",
@@ -72,7 +75,30 @@ def make_prompt(model_format: str, case: dict) -> str:
         f"<|im_start|>system\n{SYSTEM}<|im_end|>\n"
         f"<|im_start|>user\n{user}<|im_end|>\n"
         "<|im_start|>assistant\n"
+        # Qwen3 spends the whole token budget on reasoning unless it is closed here.
+        + ("<think>\n\n</think>\n\n" if model_format == "qwen3" else "")
     )
+
+def projection_schema(case: dict) -> dict:
+    """Constrain decoding to the contract; only target and distance stay free."""
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["information", "target_cluster", "distance"],
+        "properties": {
+            "information": {"const": case["information"]},
+            "target_cluster": {"enum": [item["id"] for item in case["clusters"]] + [None]},
+            "distance": {"type": "integer", "minimum": 0, "maximum": 100},
+        },
+    }
+
+def build_command(model_path: Path, model_format: str, case: dict) -> list[str]:
+    return [
+        "/usr/bin/time", "-v", LLAMA_CLI, "-m", str(model_path),
+        "-p", make_prompt(model_format, case),
+        "-n", str(MAX_TOKENS), "-c", str(CONTEXT_TOKENS), "--temp", "0", "--top-k", "1",
+        "--threads", str(THREADS), "--no-conversation", "--no-display-prompt", "--simple-io",
+        "--json-schema", json.dumps(projection_schema(case), ensure_ascii=False),
+    ]
 
 def extract_json(output: str):
     if not isinstance(output, str):
@@ -102,12 +128,7 @@ def validate_projection(value, information: str, candidate_ids: set[str]) -> boo
     return isinstance(distance, int) and not isinstance(distance, bool) and 0 <= distance <= 100
 
 def run_case(model_path: Path, model: dict, case: dict) -> dict:
-    prompt = make_prompt(model["format"], case)
-    command = [
-        "/usr/bin/time", "-v", LLAMA_CLI, "-m", str(model_path), "-p", prompt,
-        "-n", str(MAX_TOKENS), "--temp", "0", "--top-k", "1",
-        "--threads", str(THREADS), "--no-display-prompt", "--simple-io",
-    ]
+    command = build_command(model_path, model["format"], case)
     started = time.perf_counter()
     proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", timeout=180)
@@ -133,12 +154,14 @@ def run_case(model_path: Path, model: dict, case: dict) -> dict:
 def main() -> int:
     from huggingface_hub import hf_hub_download
     if not shutil.which(LLAMA_CLI):
-        raise SystemExit(f"llama-cli not found: {LLAMA_CLI}")
+        raise SystemExit(f"llama-completion not found: {LLAMA_CLI}")
     ROOT.mkdir(parents=True, exist_ok=True)
     report = {
-        "benchmark": "surge-minimal-projector-cpu-v0.2",
+        "benchmark": "surge-minimal-projector-cpu-v0.3",
         "runtime": "llama.cpp CPU", "threads": THREADS,
         "max_generation_tokens": MAX_TOKENS,
+        "context_tokens": CONTEXT_TOKENS,
+        "decoding_constraint": "per-case-json-schema",
         "output_contract": ["information", "target_cluster", "distance"],
         "distance_profile": "benchmark_similarity_0_100_only",
         "models": [],
@@ -180,7 +203,10 @@ def main() -> int:
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    # Decoding is schema-constrained, so an invalid projection means the harness
+    # is broken, not that the model is weak. Accuracy never fails the run.
+    return 0 if all(m["valid_projection_cases"] == len(CASES)
+                    for m in report["models"]) else 1
 
 if __name__ == "__main__":
     sys.exit(main())
