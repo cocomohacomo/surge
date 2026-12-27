@@ -161,17 +161,19 @@ class LocalChatModel:
             "chat_template_kwargs": self.template_kwargs,
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "reply", "strict": True, "schema": prompt.schema}}}
-        request = urllib.request.Request(
-            self.base_url.rstrip("/") + "/v1/chat/completions",
-            json.dumps(body, ensure_ascii=False).encode("utf-8"), {"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            reply = json.loads(response.read())
+        reply = self._post(json.dumps(body, ensure_ascii=False).encode("utf-8"))
         choice = reply["choices"][0]
         self.calls.append({"reply": choice["message"]["content"], **reply.get("timings", {})})
         try:
             return json.loads(choice["message"]["content"])
         except json.JSONDecodeError as exc:  # cut off by max_tokens
             raise ValueError("MODEL_REPLY_TRUNCATED") from exc
+
+    def _post(self, body: bytes) -> dict[str, Any]:
+        request = urllib.request.Request(
+            self.base_url.rstrip("/") + "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            return json.loads(response.read())
 
 
 def total(values: list[str]) -> str | None:

@@ -172,6 +172,16 @@ class ThoughtMemory:
                            "current": claim["claim_status"] == "ACTIVE"})
         return result
 
+    # --- facts noted down ahead of any question ------------------------------
+
+    def notes(self) -> list[dict[str, Any]]:
+        return [json.loads(item["content"]) for item in self._nodes("noted/", "EVIDENCE")]
+
+    def add_note(self, record: str, facts: list[dict[str, str]]) -> None:
+        key = "noted/" + record
+        self._commit(key, [{"id": key, "kind": "EVIDENCE", "content": json.dumps(
+            {"record": record, "facts": facts}, ensure_ascii=False)}])
+
     # --- final answer --------------------------------------------------------
 
     def answer(self, run: str) -> dict[str, Any] | None:
