@@ -6,6 +6,7 @@ on:
     paths:
       - "surge_adapter/long_term_memory.py"
       - "tools/evaluate_memory_answers.py"
+      - "tools/measure_answer_stability.py"
       - "tests/fixtures/semantic/memory_*_ja_v0.1.json"
       - ".github/workflows/long-term-memory-evaluation.yml"
 
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -45,9 +46,12 @@ jobs:
           LLAMA_SERVER: ${{ runner.temp }}/llama.cpp/build/bin/llama-server
         run: |
           lscpu | grep "Model name"
-          python tools/evaluate_memory_answers.py memory-evaluation.json --model "${{ matrix.model }}" --splits dev test
+          python tools/evaluate_memory_answers.py memory-evaluation.json --model "${{ matrix.model }}" --splits dev test final
+          if [ "${{ matrix.model }}" = qwen3.5-2b ]; then python tools/measure_answer_stability.py answer-stability.json; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: memory-evaluation-${{ matrix.model }}
-          path: memory-evaluation.json
+          path: |
+            memory-evaluation.json
+            answer-stability.json
           if-no-files-found: error
