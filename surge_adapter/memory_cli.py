@@ -97,7 +97,7 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "ask":
         reply = answer(args.question, notes, args.chat_url or local_runtime.ensure("chat"))
         print(reply["answer"] if reply["found"] else "メモの中に答えが見つかりませんでした。")
-        print("\n参照したメモ:")
+        print("\n参照したメモ:" if reply["found"] else "\n関連しそうなメモ:")
     for note in notes:
         print(f"- [{note['date']}] {note['text']}")
     return 0
