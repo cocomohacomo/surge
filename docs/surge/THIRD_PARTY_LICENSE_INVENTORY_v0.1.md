@@ -11,6 +11,7 @@ versions and package metadata for each CI wheel build.
 | Component | Constraint | Role | License evidence |
 |---|---|---|---|
 | jsonschema | `>=4.20,<5` | Validate SURGE input, proposal, and model schemas | Resolved license metadata is captured by the CI SBOM |
+| rfc3339-validator | `>=0.1.4,<0.2` | Enforce `date-time` formats in SURGE schemas | Resolved license metadata is captured by the CI SBOM |
 
 ## Python build and audit tooling
 
