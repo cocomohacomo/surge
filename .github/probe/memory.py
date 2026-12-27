@@ -26,13 +26,12 @@ sample = [c for group in kinds.values() for c in group[:20 // len(kinds)]]
 found = {c["id"]: [{"date": "2026-01-01", "text": notes[k]} for k in
                    (index.rank(c["question"]) + list(notes))[:3]] for c in sample}
 exe = str(next(Path("llama").rglob("llama-server.exe")))
-runs = [("2B", ["-c", "4096", "--ctx-checkpoints", "2"]),
-        ("4B", ["-c", "4096", "--ctx-checkpoints", "8"]),
-        ("4B", ["-c", "4096", "--ctx-checkpoints", "2"]),
-        ("4B", ["-c", "2048", "--ctx-checkpoints", "2"]),
-        ("4B", ["-c", "2048", "--ctx-checkpoints", "2", "--no-mmap"]),
-        ("4B", ["-c", "2048", "--ctx-checkpoints", "2", "--no-repack"]),
-        ("2B", ["-c", "2048", "--ctx-checkpoints", "2", "--no-repack"])]
+help_text = subprocess.run([exe, "--help"], capture_output=True, text=True, errors="replace").stdout
+print("HELP", [l for l in help_text.splitlines() if "mmap" in l or "load-mode" in l or "repack" in l], flush=True)
+runs = [("4B", ["-c", "4096", "--ctx-checkpoints", "2", "--no-repack"]),
+        ("2B", ["-c", "4096", "--ctx-checkpoints", "2", "--no-repack"]),
+        ("4B", ["-c", "4096", "--ctx-checkpoints", "2", "--load-mode", "none"]),
+        ("2B", ["-c", "4096", "--ctx-checkpoints", "2", "--load-mode", "none"])]
 for port, (model, options) in enumerate(runs, 9100):
     log = open(f"{port}.log", "wb")
     started = time.perf_counter()
@@ -40,11 +39,15 @@ for port, (model, options) in enumerate(runs, 9100):
                           "-np", "1", "--cache-ram", "0", "--no-ui", *options], stdout=log, stderr=log)
     base = f"http://127.0.0.1:{port}"
     while True:
-        assert p.poll() is None, Path(f"{port}.log").read_text(errors="replace")[-2000:]
+        if p.poll() is not None:
+            print("REFUSED", model, options, Path(f"{port}.log").read_text(errors="replace")[-500:], flush=True)
+            break
         try:
             urllib.request.urlopen(base + "/health", timeout=2).read(); break
         except OSError:
             time.sleep(.3)
+    if p.poll() is not None:
+        continue
     result = {"model": model, "options": " ".join(options), "load_s": round(time.perf_counter() - started, 1),
               "after_load": memory(p)}
     seconds, hits = [], []
