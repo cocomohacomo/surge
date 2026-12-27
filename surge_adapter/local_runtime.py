@@ -60,7 +60,9 @@ ROLES = {
                                     "-c", "2048", "-b", "2048", "-ub", "2048"]),
     # Without these limits the server keeps old prompts and can use over 6 GB.
     # One checkpoint is too few: the shared instructions would be read again every time.
-    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "2"]),
+    # Repacking keeps a second copy of the model in memory; it was no faster in our measurements.
+    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "2",
+                          "--no-repack"]),
 }
 
 
