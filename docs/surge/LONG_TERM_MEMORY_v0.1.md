@@ -22,10 +22,10 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --target s
 pip install -e .
 
 llama-server -m <ruriのgguf> --port 8081 --embeddings --pooling mean -c 2048 -b 2048 -ub 2048
-llama-server -m <回答用のgguf> --port 8080 --jinja -np 1 -c 4096 --cache-ram 0 --ctx-checkpoints 2
+llama-server -m <回答用のgguf> --port 8080 --jinja -np 1 -c 4096 --cache-ram 0 --ctx-checkpoints 2 --no-repack
 ```
 
-`-c`、`--cache-ram 0`、`--ctx-checkpoints 2` は必ず指定してください。後の2つを省略すると、Qwen3.5-2Bで最大約6.3GBまで増えることをCIで確認しています。指定時は約2.0GBでした。
+`-c`、`--cache-ram 0`、`--ctx-checkpoints 2`、`--no-repack` は、メモリを抑えるために必要です。`--cache-ram` と `--ctx-checkpoints` を指定しないと、Qwen3.5-2Bで最大約6.3GBまで増えることをCIで確認しています。`--no-repack` は重みの複製を作らない指定で、WindowsのCIでは、最大作業セットが4Bで3,067MiB、2Bで1,482MiBになりました。`--ctx-checkpoints` を1にすると、毎回指示を読み直して約2倍遅くなります。
 
 ## 使い方
 
@@ -52,7 +52,7 @@ Pythonからは `LongTermMemory`、`EmbeddingIndex`、`answer`（`surge_adapter/
 
 ## 測定結果
 
-調整に使っていない48問（答えのある質問24問、ない質問24問）を、172件のメモに対して1回だけ測りました（2026-12-27、GitHub ActionsのLinux、4スレッド）。
+調整に使っていない48問（答えのある質問24問、ない質問24問）を、172件のメモに対して1回だけ測りました（2026-12-27、GitHub ActionsのLinux、4スレッド、`--no-repack` なし）。
 
 | 回答用モデル | 正解 | 95%信頼区間 | 誤った答え | 見つからないと回答 | 1問の中央値 | 最大メモリ（RSS） |
 | --- | --- | --- | --- | --- | --- | --- |

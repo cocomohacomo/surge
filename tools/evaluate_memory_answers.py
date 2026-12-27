@@ -144,7 +144,7 @@ def run(output, model, splits):
                     "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third)}
         report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision, "peak_rss_mib": peak_rss_mib(embed_pid)}
     with server(*CHAT[model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
-                "--ctx-checkpoints", "2") as (chat_url, chat_pid, revision):
+                "--ctx-checkpoints", "2", "--no-repack") as (chat_url, chat_pid, revision):
         report["revision"] = revision
         answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
         for split in splits:
