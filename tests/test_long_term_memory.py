@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from evaluate_memory_answers import is_correct, load  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    EmbeddingIndex, LongTermMemory, answer, open_store)
+    EmbeddingIndex, LongTermMemory, _numbers_are_in, answer, open_store)
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -127,7 +127,7 @@ class ModelServer(BaseHTTPRequestHandler):
         if self.path == "/v1/embeddings":
             rows = [{"index": n, "embedding": vector(t)} for n, t in enumerate(body["input"])]
             return self.reply({"data": rows[::-1]})
-        prompt = body["messages"][1]["content"]
+        prompt = body["messages"][-1]["content"]
         self.prompts.append(prompt)
         value = {"asked": "場所", "note": int("品川" in prompt), "answer": "品川"}
         self.reply({"choices": [{"message": {"content": json.dumps(value)}}]})
@@ -175,6 +175,18 @@ class MemoryCommandTest(unittest.TestCase):
     def test_answer_names_the_note_it_came_from(self):
         reply = answer("移転先はどこ？", NOTES[:2], self.url)
         self.assertEqual(reply, {"found": True, "answer": "品川", "source": NOTES[0]})
+
+    def test_numbers_missing_from_the_note_are_not_answered(self):
+        note = "締め日は毎月２５日、上限は12,000円。"
+        self.assertTrue(_numbers_are_in("25日、12000円", note))
+        self.assertFalse(_numbers_are_in("2026-04-03", note))
+        self.assertTrue(_numbers_are_in("3回", "三回まで。"))
+
+    def test_notes_reach_the_model_oldest_first_without_dates(self):
+        answer("移転先はどこ？", NOTES[::-1], self.url)
+        prompt = ModelServer.prompts[0]
+        self.assertLess(prompt.index("品川"), prompt.index("経費"))
+        self.assertNotIn("2026", prompt)
 
 
 class QuestionFixtureTest(unittest.TestCase):
