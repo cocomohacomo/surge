@@ -9,7 +9,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from benchmark_thought_loop import correct, mentions  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import (  # noqa: E402
-    ANSWER, HAPPENED, KIND, READ, ThoughtLoop, total)
+    ANSWER, HAPPENED, KIND, READ, ThoughtLoop, one_side, total)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -25,9 +25,9 @@ RECORDS = [
 class ScriptedModel:
     """Answers each kind of call; reading is a lookup from cues in the prompt to a value."""
 
-    def __init__(self, about="倉庫", pick="最新", through="なし", wanted="責任者",
+    def __init__(self, about="倉庫", pick="最新", through=(), wanted="責任者",
                  cues=None, wording=None, fail_after=None):
-        self.kind = {"about": about, "through": through, "wanted": wanted, "pick": pick}
+        self.kind = {"path": [about, *through, wanted], "pick": pick}
         self.cues, self.wording, self.fail_after = cues or {}, wording, fail_after
         self.prompts = {prompt.rule: [] for prompt in (KIND, READ, HAPPENED, ANSWER)}
 
@@ -48,7 +48,7 @@ class ScriptedModel:
 
 LEAD = {"責任者は佐藤さん": "佐藤さん", "引き継ぐ": "鈴木さん"}
 PHONE = {"佐藤さんの内線番号は1": "1111", "鈴木さんの内線番号は2": "2222"}
-HOP = {"through": "責任者", "wanted": "内線番号",
+HOP = {"through": ["責任者"], "wanted": "内線番号",
        "cues": {**{"責任者は誰|" + cue: v for cue, v in LEAD.items()}, **PHONE}}
 
 
@@ -125,13 +125,13 @@ class ThoughtLoopTests(unittest.TestCase):
 
     def test_falls_back_to_the_question_when_the_detour_finds_nothing(self):
         _, memory = self.open()
-        model = ScriptedModel(through="責任者", wanted="名前", cues={"責任者の名前は?|引き継ぐ": "鈴木さん"})
+        model = ScriptedModel(through=["責任者"], wanted="名前", cues={"責任者の名前は?|引き継ぐ": "鈴木さん"})
         self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の名前は?")["answer"], "鈴木さん")
 
     def test_no_fallback_when_the_second_step_finds_nothing(self):
         _, memory = self.open()
         cues = {"責任者は誰|引き継ぐ": "鈴木さん", "責任者の住所は?|引き継ぐ": "鈴木さん"}
-        model = ScriptedModel(through="責任者", wanted="住所", cues=cues)
+        model = ScriptedModel(through=["責任者"], wanted="住所", cues=cues)
         self.assertFalse(ThoughtLoop(model, memory).run("「倉庫」の責任者の住所は?")["found"])
 
     def test_open_ended_list_is_worded_by_the_model(self):
@@ -139,6 +139,11 @@ class ThoughtLoopTests(unittest.TestCase):
         model = ScriptedModel(pick="一覧", cues=LEAD, wording="佐藤さんから鈴木さんに交代")
         self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の経緯は?")["answer"], model.wording)
         self.assertIn("→ 佐藤さん\n- [2026-03-10]", model.seen(ANSWER)[0])
+
+    def test_a_copied_change_keeps_the_side_that_was_asked_for(self):
+        self.assertEqual(one_side("最新", "8月2日から9月1日"), "9月1日")
+        self.assertEqual(one_side("最初", "8月2日ではなく9月1日"), "8月2日")
+        self.assertEqual(one_side("最新", "南町書店から3冊"), "南町書店から3冊")
 
     def test_total_refuses_mixed_or_ambiguous_values(self):
         self.assertEqual(total(["12,000円", "交通費500円"]), "12500円")

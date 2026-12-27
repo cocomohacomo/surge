@@ -59,33 +59,25 @@ ANSWER = Prompt(
 
 KIND = Prompt(
     "質問の組み立てを見分けます。\n"
-    "about: 質問に出てくる人名や件名を、そのまま書き写す。\n"
-    "through: 答えを知るために、先に誰か・何かを突き止める必要があるときの、その役割。"
-    "「合唱部の部長の誕生日」なら部長。必要なければ「なし」。\n"
-    "wanted: 知りたいこと。\n"
+    "path: 質問がたどる順に、人名や件名、途中の役割、知りたいことを並べる。"
+    "途中に別の人や物をはさまない質問なら2つ、はさむ質問なら3つ。最初の人名や件名は、そのまま書き写す。\n"
     "pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何回・何件あったか "
     "合計=全部足した金額や量 一覧=経緯や一覧",
-    (("質問: 会報の締め切りはいつですか?",
-      {"about": "会報", "through": NONE, "wanted": "締め切り", "pick": LATEST}),
-     ("質問: 合唱部の今の部長の誕生日はいつですか?",
-      {"about": "合唱部", "through": "部長", "wanted": "誕生日", "pick": LATEST}),
-     ("質問: 体育館の雨漏りは今までに何回ありましたか?",
-      {"about": "体育館", "through": NONE, "wanted": "雨漏りの回数", "pick": COUNT}),
-     ("質問: 図書室の本はどの店から買いましたか?",
-      {"about": "図書室", "through": NONE, "wanted": "本を買った店", "pick": LATEST}),
-     ("質問: 花壇の当番は、もともと誰でしたか?",
-      {"about": "花壇", "through": NONE, "wanted": "当番", "pick": FIRST}),
+    (("質問: 会報の締め切りはいつですか?", {"path": ["会報", "締め切り"], "pick": LATEST}),
+     ("質問: 合唱部の今の部長の誕生日はいつですか?", {"path": ["合唱部", "部長", "誕生日"], "pick": LATEST}),
+     ("質問: 体育館の雨漏りは今までに何回ありましたか?", {"path": ["体育館", "雨漏りの回数"], "pick": COUNT}),
+     ("質問: 図書室の本はどの店から買いましたか?", {"path": ["図書室", "本を買った店"], "pick": LATEST}),
+     ("質問: 花壇の当番は、もともと誰でしたか?", {"path": ["花壇", "当番"], "pick": FIRST}),
      ("質問: 園芸部をいままとめている部長は、どのクラスの人ですか?",
-      {"about": "園芸部", "through": "部長", "wanted": "クラス", "pick": LATEST}),
-     ("質問: 石田さんの本の購入費は全部でいくらですか?",
-      {"about": "石田さん", "through": NONE, "wanted": "本の購入費", "pick": SUM}),
-     ("質問: 体育祭の予算は今いくらですか?",
-      {"about": "体育祭", "through": NONE, "wanted": "予算", "pick": LATEST}),
-     ("質問: 文化祭の会場はどう変わってきましたか?",
-      {"about": "文化祭", "through": NONE, "wanted": "会場の移り変わり", "pick": LIST}),
-     ("質問: 青木さんの住所はどこですか?",
-      {"about": "青木さん", "through": NONE, "wanted": "住所", "pick": LATEST})),
-    shape(about=40, through=20, wanted=30, pick={"enum": list(PICKS)}), 120)
+      {"path": ["園芸部", "部長", "クラス"], "pick": LATEST}),
+     ("質問: 石田さんの本の購入費は全部でいくらですか?", {"path": ["石田さん", "本の購入費"], "pick": SUM}),
+     ("質問: 体育祭の予算は今いくらですか?", {"path": ["体育祭", "予算"], "pick": LATEST}),
+     ("質問: 文化祭の会場はどう変わってきましたか?", {"path": ["文化祭", "会場の移り変わり"], "pick": LIST}),
+     ("質問: 3年2組の担任の先生に電話したいのですが、番号は何番ですか?",
+      {"path": ["3年2組", "担任の先生", "電話番号"], "pick": LATEST}),
+     ("質問: 青木さんの住所はどこですか?", {"path": ["青木さん", "住所"], "pick": LATEST})),
+    shape(path={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 40}},
+          pick={"enum": list(PICKS)}), 120)
 
 READ = Prompt(
     "メモ1件に、質問の答えになる言葉が書かれているかを調べます。"
@@ -168,6 +160,12 @@ def total(values: list[str]) -> str | None:
     return f"{sum(amounts):.10g}" + "".join(units)
 
 
+def one_side(pick: str, value: str) -> str:
+    """Of a copied change such as "8月2日から9月1日", keep the side the step asks for."""
+    change = re.fullmatch(r"(.*\d.*?)(?:から|ではなく|→)(.*\d.*)", value)
+    return value if change is None else change[1] if pick == FIRST else change[2]
+
+
 def resolve(pick: str, findings: list[dict[str, Any]]) -> str | None:
     """The answer of one step, or None when the findings do not settle it."""
     if not findings:
@@ -225,15 +223,15 @@ class ThoughtLoop:
         """Ask the question as it stands, unless it goes through somebody or something unnamed.
         Then find that first and ask about it, or fall back to the question if it is not found."""
         kind = self.model.complete(KIND, f"質問: {question}")
-        pick, through = kind["pick"], kind["through"].strip()
+        about, *through, wanted = kind["path"]
+        pick = kind["pick"]
         if pick in (COUNT, SUM) and not QUANTITY.search(question):
             pick = LATEST
-        direct = {"ask": question, "about": kind["about"], "pick": pick, "follows": False}
-        if (through in ("", NONE) or through not in question or through in kind["about"]
-                or through in kind["wanted"]):
+        direct = {"ask": question, "about": about, "pick": pick, "follows": False}
+        if not through or pick not in (LATEST, FIRST):
             return [direct]
-        return [{**direct, "ask": f"「{kind['about'].strip('「」')}」の今の{through}は誰ですか?", "pick": LATEST},
-                {"ask": f"＜1＞の{kind['wanted']}は何ですか?", "about": "", "pick": pick, "follows": True},
+        return [{**direct, "ask": f"「{about.strip('「」')}」の今の{through[0]}は誰ですか?", "pick": LATEST},
+                {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "pick": pick, "follows": True},
                 direct]
 
     def _read(self, step: dict[str, Any]) -> list[dict[str, str]]:
@@ -251,7 +249,7 @@ class ThoughtLoop:
                 value = text[:40] if value == "はい" else NONE
             # A value that is not in the record was invented.
             if value and value != NONE and normalize(value) in normalize(text):
-                findings.append({"record": key, "value": value})
+                findings.append({"record": key, "value": one_side(step["pick"], value) if single else value})
                 misses = 0
             else:
                 misses += 1
