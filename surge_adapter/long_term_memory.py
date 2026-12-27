@@ -179,28 +179,6 @@ class BigramIndex:
         return [key for _, key in sorted(scored)]
 
 
-class HybridIndex:
-    """Reciprocal rank fusion of several indexes."""
-
-    def __init__(self, *indexes: Any):
-        self._indexes = indexes
-
-    def add(self, key: str, text: str) -> None:
-        for index in self._indexes:
-            index.add(key, text)
-
-    def close(self) -> None:
-        for index in self._indexes:
-            index.close()
-
-    def rank(self, query: str) -> list[str]:
-        scores: Counter[str] = Counter()
-        for index in self._indexes:
-            for place, key in enumerate(index.rank(query)):
-                scores[key] += 1 / (60 + place)
-        return sorted(scores, key=lambda key: (-scores[key], key))
-
-
 # --- memory ----------------------------------------------------------------
 
 class LongTermMemory:

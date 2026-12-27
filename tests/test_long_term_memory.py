@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from evaluate_memory_answers import is_correct, load  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    BigramIndex, EmbeddingIndex, HybridIndex, LongTermMemory)
+    EmbeddingIndex, LongTermMemory)
 from surge_adapter.memory_cli import main  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
@@ -93,13 +93,6 @@ class LongTermMemoryTest(unittest.TestCase):
             index.rank("歯")
             index.close()
             self.assertEqual(embedder.embedded, ["歯"])
-
-    def test_hybrid_keeps_notes_only_one_index_finds(self):
-        index = HybridIndex(BigramIndex(), EmbeddingIndex(FakeEmbedder()))
-        self.addCleanup(index.close)
-        for note in NOTES:
-            index.add(note["text"], note["text"])
-        self.assertEqual(index.rank("歯医者")[0], NOTES[1]["text"])
 
 
 class ModelServer(BaseHTTPRequestHandler):
