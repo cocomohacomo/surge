@@ -119,6 +119,16 @@ class StoredChangesTest(unittest.TestCase):
             price = next({"id": k, **v} for k, v in memory.records.items() if "1,200円" in v["text"])
             self.assertEqual(["未確認" in n["text"] for n in memory.with_changes([price])], [True, True])
 
+    def test_disputes_are_told_only_when_relevant(self):
+        with SemanticCoreBridge(self.store) as core:
+            memory = LongTermMemory(core)
+            memory.add_records(MEETING + PRICE)
+            notes = {v["text"]: {"id": k, **v} for k, v in memory.records.items()}
+            meeting, price = notes[MEETING[2]["text"]], notes[PRICE[1]["text"]]
+            self.assertEqual(len(memory.disputes([price, meeting], "")), 1)
+            self.assertEqual(len(memory.disputes([meeting, price], "1,500円です")), 1)
+            self.assertEqual(memory.disputes([meeting, price], "木曜日"), [])
+
     def test_commands_report_changes(self):
         def command(*args):
             out = io.StringIO()

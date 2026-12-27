@@ -2,7 +2,8 @@
 """Does marking changes and conflicts help a local LLM answer? Needs llama-server.
 
 The same model answers the same questions from the same search results, with
-and without the marks. Notes and questions are synthetic.
+and without the marks. "told" adds the warnings that the program itself prints
+about conflicts; "warned" counts questions that got one, right or wrong. Notes and questions are synthetic.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import re
 import sys
 import tempfile
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,7 +60,12 @@ def main():
                    "--ctx-checkpoints", "2") as (url, _, revision):
         memory = LongTermMemory(core)
         memory.add_records([case[n] for *_, case in asked for n in ("old", "new")])
+        disputed = {frozenset((c.old.text, c.new.text)) for c in memory.changes.open_conflicts()}
+        warned = Counter()
         for kind, question, wanted, unwanted, case in asked:
+            pair = frozenset((case["old"]["text"], case["new"]["text"]))
+            if kind == "conflict" and pair not in disputed:
+                continue  # a later note in the pool settles it
             found = memory.search(question)
             for arm, notes in (("search", found), ("marked", memory.with_changes(found))):
                 reply = answer(question, notes, url)
@@ -68,10 +74,14 @@ def main():
                 hits[kind, arm].append(good)
                 rows.append({"id": case["id"], "kind": kind, "arm": arm, "correct": good, "question": question,
                              "wanted": wanted, "answer": reply["answer"], "notes": [n["text"] for n in notes]})
+            warnings = memory.disputes(notes, reply["answer"])
+            warned[kind] += bool(warnings)
+            hits[kind, "told"].append(good or kind == "conflict" and any(
+                frozenset((c.old.text, c.new.text)) == pair for c in warnings))
     kinds = dict.fromkeys(kind for kind, _ in hits)
     report = {"model": args.model, "revision": revision, "scores": {
-        kind: {arm: f"{sum(hits[kind, arm])}/{len(hits[kind, arm])}" for arm in ("search", "marked")}
-        | {"p": mcnemar_p(hits[kind, "search"], hits[kind, "marked"])} for kind in kinds}}
+        kind: {arm: f"{sum(hits[kind, arm])}/{len(hits[kind, arm])}" for arm in ("search", "marked", "told")}
+        | {"warned": warned[kind], "p": mcnemar_p(hits[kind, "search"], hits[kind, "marked"])} for kind in kinds}}
     print(json.dumps(report, ensure_ascii=False, indent=1))
     for row in rows:
         if not row["correct"]:

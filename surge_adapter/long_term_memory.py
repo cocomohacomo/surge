@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from surge_adapter.context_retrieval import ContextRetriever
-from surge_adapter.memory_changes import CONFLICT, ChangeLog, save_changes
+from surge_adapter.memory_changes import CONFLICT, Change, ChangeLog, save_changes
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge
 
 COMMIT_NOTES = 500  # the Core limits how many nodes one transaction may hold
@@ -266,6 +266,23 @@ class LongTermMemory:
                 remarks.append("決定ではない")
             result.append({**note, "text": note["text"] + (f"（注: {'。'.join(remarks)}）" if remarks else "")})
         return result
+
+    def disputes(self, notes: list[dict[str, str]], reply: str) -> list[Change]:
+        """Open conflicts that a reader of this answer must be told about.
+
+        Small models tend to pick the newest value and stay silent about the
+        other one, so the program says it. `notes` are the search results, best
+        first. A conflict counts when it concerns the best note, or when the
+        answer repeats one of its values.
+        """
+        text = "".join(unicodedata.normalize("NFKC", reply).split())
+        found = []
+        for place, note in enumerate(notes):
+            for change in self.changes.about(note["id"]):
+                values = ("".join(v.split()) for v in (change.old.value, change.new.value))
+                if change.kind == CONFLICT and change not in found and (not place or any(v in text for v in values)):
+                    found.append(change)
+        return found
 
 
 def answer(question: str, notes: list[dict[str, str]],
