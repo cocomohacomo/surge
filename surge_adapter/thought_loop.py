@@ -60,7 +60,8 @@ ANSWER = Prompt(
 KIND = Prompt(
     "質問の組み立てを見分けます。\n"
     "path: 質問がたどる順に、人名や件名、途中の役割、知りたいことを並べる。"
-    "途中に別の人や物をはさまない質問なら2つ、はさむ質問なら3つ。最初の人名や件名は、そのまま書き写す。\n"
+    "途中に別の人や物をはさまない質問なら2つ、はさむ質問なら3つ。最初の人名や件名は、そのまま書き写す。"
+    "「今の」「当初の」のような時期の言葉は付けない。\n"
     "pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何回・何件あったか "
     "合計=全部足した金額や量 一覧=経緯や一覧",
     (("質問: 会報の締め切りはいつですか?", {"path": ["会報", "締め切り"], "pick": LATEST}),
@@ -68,6 +69,7 @@ KIND = Prompt(
      ("質問: 体育館の雨漏りは今までに何回ありましたか?", {"path": ["体育館", "雨漏りの回数"], "pick": COUNT}),
      ("質問: 図書室の本はどの店から買いましたか?", {"path": ["図書室", "本を買った店"], "pick": LATEST}),
      ("質問: 花壇の当番は、もともと誰でしたか?", {"path": ["花壇", "当番"], "pick": FIRST}),
+     ("質問: 発表会は、当初どこで開くはずでしたか?", {"path": ["発表会", "開く場所"], "pick": FIRST}),
      ("質問: 園芸部をいままとめている部長は、どのクラスの人ですか?",
       {"path": ["園芸部", "部長", "クラス"], "pick": LATEST}),
      ("質問: 石田さんの本の購入費は全部でいくらですか?", {"path": ["石田さん", "本の購入費"], "pick": SUM}),
@@ -110,6 +112,8 @@ HAPPENED = Prompt(
 QUANTITY = re.compile("何|いく|数|計|総|全部|足|トータル")
 # A question without any of these cannot be asking for a list or a course of events.
 LISTING = re.compile("変|経緯|推移|移り|履歴|歴代|流れ|これまで|今まで|一覧|全部|全て|すべて|それぞれ|挙げ|並べ")
+# A single record says what was decided, not that it was the first decision.
+WHEN = re.compile("^(?:変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
 
 
 class ChatModel(Protocol):
@@ -226,15 +230,17 @@ class ThoughtLoop:
         Then find that first and ask about it, or fall back to the question if it is not found."""
         kind = self.model.complete(KIND, f"質問: {question}")
         about, *through, wanted = kind["path"]
+        wanted = WHEN.sub("", wanted) or wanted
         pick = kind["pick"]
         if pick in (COUNT, SUM) and not QUANTITY.search(question):
             pick = LATEST
         if pick == LIST and not LISTING.search(question):
             pick = LATEST
-        direct = {"ask": question, "about": about, "pick": pick, "follows": False}
+        subject = f"「{about.strip('「」')}」"
+        direct = {"ask": f"{subject}の{wanted}は何ですか?" if pick == FIRST and not through else question, "about": about, "pick": pick, "follows": False}
         if not through or pick not in (LATEST, FIRST):
             return [direct]
-        return [{**direct, "ask": f"「{about.strip('「」')}」の今の{through[0]}は誰ですか?", "pick": LATEST},
+        return [{**direct, "ask": f"{subject}の今の{through[0]}は誰ですか?", "pick": LATEST},
                 {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "pick": pick, "follows": True},
                 direct]
 

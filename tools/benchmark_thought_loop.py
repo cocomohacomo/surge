@@ -240,7 +240,7 @@ def main():
     one.add_argument("model", choices=MODELS)
     one.add_argument("method", choices=METHODS)
     one.add_argument("output")
-    one.add_argument("--split", choices=("dev", "test"), default="dev")
+    one.add_argument("--split", choices=("dev", "test", "dev2", "test2"), default="dev")
     one.add_argument("--seeds", type=int, nargs="+", default=[0])
     many = commands.add_parser("summarize")
     many.add_argument("output")

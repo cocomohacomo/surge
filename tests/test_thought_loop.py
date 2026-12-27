@@ -80,6 +80,12 @@ class ThoughtLoopTests(unittest.TestCase):
         result = ThoughtLoop(ScriptedModel(pick="最初", cues=LEAD), memory).run("最初の責任者は?")
         self.assertEqual(result["answer"], "佐藤さん")
 
+    def test_records_are_not_asked_whether_a_value_was_the_first(self):
+        _, memory = self.open()
+        model = ScriptedModel(pick="最初", wanted="当初の責任者", cues=LEAD)
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」は当初だれが責任者でしたか?")["answer"], "佐藤さん")
+        self.assertTrue(all("質問: 「倉庫」の責任者は何ですか?" in p for p in model.seen(READ)))
+
     def test_interrupted_run_resumes_after_reopen_without_repeating_finished_steps(self):
         core, memory = self.open()
         with self.assertRaises(ConnectionError):  # fails while reading for the second step

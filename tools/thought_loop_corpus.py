@@ -1,7 +1,10 @@
 """Synthetic Japanese business memos with questions whose answers are known.
 
-The "dev" split was used while tuning prompts. "test" uses other names, other
-memo wording and other question wording, and is meant to be run once.
+"dev" was used while tuning the first version and "test" was run once with it.
+Each has one wording per kind of question, so a kind is right or wrong as a whole.
+"dev2" and "test2" vary the wording within each kind. "dev2" mixes the wording of
+the first two with more, for tuning the second version. "test2" shares no names,
+memo wording or question wording with the others and is meant to be run once.
 """
 from __future__ import annotations
 
@@ -68,6 +71,62 @@ QUESTIONS = {
         "count": "これまでに「{p}」で不具合は何回起きましたか?", "sum": "{n}さんが出張で使った交通費を全部足すといくらですか?",
         "none_phone": "{n}さんの内線を教えてください。", "none_budget": "「{p}」にはいくら予算が付いていますか?"},
 }
+NAMES["dev2"] = NAMES["dev"]
+MEMOS["dev2"] = {k: (MEMOS["dev"][k], MEMOS["test"][k]) for k in MEMOS["dev"]}
+_MORE = {
+    "lookup": ("「{p}」を頼んできたのはどちらの会社ですか?", "「{p}」のお客様の社名を教えてください。"),
+    "current_due": ("「{p}」はいつまでに納めればいいですか?", "「{p}」の締め切りは結局いつになりましたか?"),
+    "current_budget": ("「{p}」に使える金額は現在いくらですか?", "見直し後の「{p}」の予算はいくらですか?"),
+    "history": ("変更される前の「{p}」の納期を教えてください。", "「{p}」の元々の納期はいつでしたか?",
+                "一番はじめに決めた「{p}」の納期は?"),
+    "hop_phone": ("「{p}」を担当している責任者の内線番号を教えてください。", "「{p}」の責任者につながる内線は何番?"),
+    "hop_base": ("「{p}」の責任者がいるオフィスはどこですか?", "「{p}」の今の責任者は、どの拠点で働いていますか?"),
+    "count": ("「{p}」の不具合は何件ありましたか?", "「{p}」で不具合が出た回数を教えてください。"),
+    "sum": ("{n}さんの出張交通費の総額を教えてください。", "{n}さんの交通費は全部でいくらになりますか?"),
+    "none_phone": ("{n}さんに内線をかけたいのですが、何番ですか?",),
+    "none_budget": ("「{p}」の予算額はいくらでしたか?",)}
+QUESTIONS["dev2"] = {k: (QUESTIONS["dev"][k], QUESTIONS["test"][k], *more) for k, more in _MORE.items()}
+
+NAMES["test2"] = {
+    "projects": ["請求書自動照合", "工場見学予約サイト", "点検記録アプリ", "採用管理リニューアル", "車両位置モニター",
+                 "多言語案内板", "契約更新リマインダー", "研修動画配信"],
+    "clients": ["鳴門造船", "霧島乳業", "瀬戸内交通", "赤城電設", "能登観光", "武蔵野出版", "千曲農産", "長良繊維"],
+    "people": ["遠藤", "青山", "坂本", "福田", "西村", "太田", "三浦", "藤原", "中川", "原田", "小野", "竹内"],
+    "cities": ["横浜", "岡山", "高松", "長崎", "盛岡", "富山"]}
+MEMOS["test2"] = {
+    "start": ("{c}の依頼で「{p}」を始めることになり、{n}さんを責任者に任命した。",
+              "「{p}」の受注が決定。依頼主は{c}。責任者には{n}さんが就く。"),
+    "due": ("「{p}」の納期を{v}とすることで、{c}の了解を得た。", "{c}へ送った計画書に「{p}」の納期を{v}と記載し、承認された。"),
+    "due_change": ("「{p}」の納期が{o}から{v}へ変わった。{c}の都合による。",
+                   "{c}と再調整。{o}としていた「{p}」の納期は、{v}に改めた。"),
+    "due_idea": ("「{p}」の納期を{v}に変えたいと相談したが、{c}に断られた。",
+                 "「{p}」の納期を{v}とする案は、検討の結果、採用しなかった。"),
+    "budget": ("「{p}」に{v}の予算が付いた。", "役員会で「{p}」の予算{v}が認められた。"),
+    "budget_change": ("「{p}」の予算が{v}に増減調整された。以後はこの額で管理する。", "再見積もりの結果、「{p}」の予算は{v}になった。"),
+    "lead_change": ("「{p}」の責任者を{n}さんに変更した。引き継ぎは完了。", "本日付で{n}さんが「{p}」の新しい責任者になった。"),
+    "phone": ("{n}さんの席の内線は{v}番。", "内線表に追記。{v}は{n}さん。"),
+    "base": ("{n}さんは{v}オフィスで勤務している。", "名簿によると、{n}さんは{v}オフィス勤務。"),
+    "base_change": ("{n}さんが{v}オフィスに転勤になった。", "今日から{n}さんは{v}オフィスで働く。"),
+    "bug": ("「{p}」の利用者から不具合の報告。{v}とのこと。{n}さんが直した。", "{n}さんが「{p}」の不具合を修正。症状は「{v}」。"),
+    "trip": ("{n}さんが{v}出張から戻った。交通費は{a}円。", "{n}さんの{v}出張について、交通費{a}円を処理した。")}
+QUESTIONS["test2"] = {
+    "lookup": ("「{p}」はどこからの依頼ですか?", "「{p}」の依頼主を教えてください。", "「{p}」はどの会社の仕事ですか?"),
+    "current_due": ("「{p}」はいつ納品することになっていますか?", "今のところ「{p}」の納期は何月何日ですか?",
+                    "「{p}」の納期を確認したいです。いつですか?"),
+    "current_budget": ("「{p}」の予算、直近の金額はいくらですか?", "「{p}」の予算は最終的にいくらになりましたか?",
+                       "「{p}」には現時点でいくらの予算がありますか?"),
+    "history": ("「{p}」の納期は、はじめは何月何日でしたか?", "初めに約束した「{p}」の納期はいつですか?",
+                "延期や前倒しの前、「{p}」の納期はいつでしたか?", "「{p}」の納期、スタート時点ではいつの予定でしたか?"),
+    "hop_phone": ("「{p}」の責任者と話したいです。内線番号は?", "いま「{p}」の責任者をしている人の内線は何番ですか?",
+                  "「{p}」の責任者の内線番号が知りたいです。"),
+    "hop_base": ("「{p}」の責任者の勤務先オフィスを教えてください。", "「{p}」の責任者に会いに行くなら、どのオフィスですか?",
+                 "「{p}」の現責任者はどこのオフィスの人ですか?"),
+    "count": ("「{p}」の不具合はこれまで何件報告されていますか?", "「{p}」では何回不具合がありましたか?",
+              "「{p}」の不具合件数を教えてください。"),
+    "sum": ("{n}さんの出張にかかった交通費の合計は?", "{n}さんは出張の交通費に全部でいくら使いましたか?",
+            "{n}さんの出張交通費を合算するといくらですか?"),
+    "none_phone": ("{n}さんの内線は何番でしょうか?", "{n}さんの内線番号が知りたいです。"),
+    "none_budget": ("「{p}」の予算を教えてください。", "「{p}」の予算はいくらに決まりましたか?")}
 BUGS = ["ログイン画面が表示されない", "帳票の金額がずれる", "夜間処理が途中で止まる", "検索結果が二重に出る",
         "通知メールが届かない", "画面の応答が極端に遅い", "CSVの文字が化ける", "一部の権限設定が反映されない"]
 FILLER = ["{n}さんと昼食。駅前に新しくできた定食屋は混んでいたが、味は良かった。",
@@ -92,7 +151,11 @@ def build(split: str, seed: int = 0, fillers: int = 260, per_type: int = 6):
     start = date(2026, 1, 5)
     records, cases = [], []
 
-    def write(day: int, template: str, **values):
+    def wording(options) -> str:
+        return options if isinstance(options, str) else rng.choice(options)
+
+    def write(day: int, template, **values):
+        template = wording(template)
         records.append({"date": (start + timedelta(days=day)).isoformat(), "text": template.format(**values)})
 
     def due():
@@ -106,7 +169,7 @@ def build(split: str, seed: int = 0, fillers: int = 260, per_type: int = 6):
 
     def case(kind, question, accept, forbid=(), **values):
         cases.append({"id": f"{split}-{seed}-{len(cases):03d}", "kind": kind,
-                      "question": ask[question].format(**values), "accept": accept, "forbid": list(forbid)})
+                      "question": wording(ask[question]).format(**values), "accept": accept, "forbid": list(forbid)})
 
     phones = rng.sample(range(1000, 9999), len(people))
     silent = people[-3:]  # nobody ever writes down their phone number

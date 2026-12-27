@@ -52,4 +52,6 @@ model can take over 6 GB:
 `tools/benchmark_thought_loop.py` compares the loop with the newest records only,
 one-call search, and the whole record set in one long prompt, using the same
 model. `loop_plain` runs the same steps but lets the model settle the answer.
-Records and questions are synthetic; `dev` was used for tuning, `test` was not.
+Records and questions are synthetic. `dev` and `dev2` were used for tuning, and
+`test` was run once with the first version (a4d2946). `test2` is kept unseen for
+the second version.
