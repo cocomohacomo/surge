@@ -134,6 +134,20 @@ class ThoughtLoopTests(unittest.TestCase):
         self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の締め切りは結局いつ?")["answer"], "9月1日")
         self.assertLessEqual(len(model.seen(READ)), 12)
 
+    def test_words_of_the_question_are_not_an_answer_unless_it_offers_a_choice(self):
+        _, memory = self.open()
+        for question, expected in (("「倉庫」の責任者の内線は?", "2222"), ("責任者は佐藤さんと鈴木さんのどちら?", "鈴木さん")):
+            model = ScriptedModel(**{**HOP, "cues": {**HOP["cues"], "番号は何|引き継ぐ": "責任者"}})
+            if "どちら" in question:
+                model = ScriptedModel(cues=LEAD)
+            self.assertEqual(ThoughtLoop(model, memory).run(question)["answer"], expected)
+
+    def test_the_quoted_name_starts_the_path(self):
+        _, memory = self.open()
+        model = ScriptedModel(about="交代後", through=["倉庫"], cues=LEAD)
+        result = ThoughtLoop(model, memory).run("交代後の「倉庫」の責任者は?")
+        self.assertEqual((result["answer"], len(memory.steps(result["run"]))), ("鈴木さん", 1))
+
     def test_records_naming_someone_else_are_not_read(self):
         _, memory = self.open()
         model = ScriptedModel(about="鈴木さん", cues=PHONE)

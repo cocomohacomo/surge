@@ -87,6 +87,7 @@ KIND = Prompt(
       {"path": ["園芸部", "部長", "クラス"], "form": "ほか", "pick": LATEST}),
      ("質問: 合唱部の顧問がいる部屋を教えてください。",
       {"path": ["合唱部", "顧問", "部屋"], "form": "場所", "pick": LATEST}),
+     ("質問: 合唱部の交流相手の学校名を教えてください。", {"path": ["合唱部", "交流相手の学校"], "form": "ほか", "pick": LATEST}),
      ("質問: 変更後の球技大会の日程はどうなりましたか?",
       {"path": ["球技大会", "日程"], "form": "日時", "pick": LATEST}),
      ("質問: 石田さんの本の購入費は全部でいくらですか?", {"path": ["石田さん", "本の購入費"], "form": "金額", "pick": SUM}),
@@ -109,6 +110,7 @@ READ = Prompt(
      ("質問: 石田さんの本の購入費は全部でいくらですか?\nメモ: 石田さんが本を購入。代金は2,400円。",
       {"answer": "2,400円"}),
      ("質問: 青木さんの教室はどこですか?\nメモ: 青木さんが2組の教室へ手伝いに行った。", {"answer": NONE}),
+     ("質問: 石田さんの家はどの町ですか?\nメモ: 石田さんが川上町へ合宿に行った。費用は800円。", {"answer": NONE}),
      ("質問: 部費は今いくらですか?\nメモ: 部費が500円から600円に上がった。", {"answer": "600円"}),
      ("質問: 楽器を直してくれたのはどこの店ですか?\nメモ: 楽器の修理先は北町楽器。係は石田さん。",
       {"answer": "北町楽器"}),
@@ -242,7 +244,7 @@ class ThoughtLoop:
                 run, len(self.memory.steps(run)), planned["ask"].replace("＜1＞", value or ""),
                 planned["about"] or value, planned["pick"])
             if not last["read"]:  # new, or left open by a crash
-                self.memory.add_findings(last, self._read(last, planned["form"]))
+                self.memory.add_findings(last, self._read(question, last, planned["form"]))
             value = resolve(last["pick"], self.memory.findings(last["id"]))
         answer = self._answer(question, last, value)
         self.memory.add_answer(run, answer)
@@ -252,7 +254,10 @@ class ThoughtLoop:
         """Ask the question as it stands, unless it goes through somebody or something unnamed.
         Then find that first and ask about it, or fall back to the question if it is not found."""
         kind = self.model.complete(KIND, f"質問: {question}")
-        about, *through, wanted = kind["path"]
+        path, quoted = kind["path"], re.findall("「(.+?)」", question)
+        if len(quoted) == 1:  # the one name in quotes is where the question starts
+            path = next((path[i:] for i, name in enumerate(path[:-1]) if name.strip("「」") == quoted[0]), path)
+        about, *through, wanted = path
         wanted = WHEN.sub("", wanted) or wanted
         pick, form = kind["pick"], kind["form"]
         if TIMES.search(wanted) or pick == SUM and TIMES.search(question):
@@ -274,12 +279,14 @@ class ThoughtLoop:
                  "form": form, "follows": True},
                 direct]
 
-    def _read(self, step: dict[str, Any], form: str) -> list[dict[str, str]]:
+    def _read(self, question: str, step: dict[str, Any], form: str) -> list[dict[str, str]]:
         """Read the best-ranked records one at a time; small models mix up records read together."""
         ranked = self.memory.search(step["ask"])
         named = [k for k in ranked if normalize(step["about"]) in normalize(self.memory.records[k]["text"])]
         ranked = named or ranked  # records that name the subject, if any do
         single, counting = step["pick"] in (LATEST, FIRST), step["pick"] == COUNT
+        # Unless it offers a choice, a question does not contain its own answer.
+        given = "" if re.search("どちら|どっち|どれ", question) else normalize(question)
         findings, misses = [], 0
         for _ in range(min(len(ranked), self.max_records if single else self.max_listed)):
             key = ranked.pop(0)
@@ -288,11 +295,11 @@ class ThoughtLoop:
                 HAPPENED if counting else READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
             if counting:
                 value = text[:40] if value == "はい" else NONE
-            # A value that is not in the record was invented, the subject's own name answers
-            # nothing, and a person is not a date.
+            # A value that is not in the record was invented, one from the question is no news,
+            # and a person is not a date.
             fits = counting or FORMS[form].fullmatch(unicodedata.normalize("NFKC", value))
             if (value and value != NONE and fits and normalize(value) in normalize(text)
-                    and normalize(value) != normalize(step["about"])):
+                    and normalize(value) != normalize(step["about"]) and (counting or normalize(value) not in given)):
                 findings.append({"record": key, "value": one_side(step["pick"], value) if single else value})
                 if len(findings) == 1:
                     ranked = self._alike(text, ranked)
