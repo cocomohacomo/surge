@@ -20,6 +20,7 @@ import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
 from surge_adapter.context_retrieval import ContextRetriever
@@ -32,7 +33,7 @@ COMMIT_GROUPS = 200  # the Core limits how much one transaction may hold
 CHANGE = re.compile(
     r"変更(?![のはがをもな申点])|変わ(?!りな|らな)|変え|異動|転勤|代わ|替わ|替え|切り替|切替|延期|延長|延び|延ば|後ろ倒|前倒|繰り上|繰り下|"
     r"ずら|ずれ(?!が)|動かし|移(?:した|す|り|る|動)|改め|改定|見直し(?!を|が|は|の)|引き上げ|引き下げ|値上げ|値下げ|増額|減額|増え|増や|"
-    r"減っ|減ら|拡大|縮小|緩和|交代|交替|引き継|後任|訂正|修正し|正しくは|ではなく|じゃなく|でなく|リスケ|振り替|取り直|差し替え|遅ら(?!な)|早め(?:る|た|て)|上が[りるっ]|下が[りるっ]|今後|これからは|戻(?:す|し|った|り)|→")
+    r"減っ|減ら|拡大|縮小|緩和|交代|交替|引き継|後任|訂正|修正し|正しくは|ではなく|じゃなく|でなく|リスケ|振り替|取り直|差し替え|遅ら(?!な)|早(?:め(?:る|た|て)|ま)|上が[りるっ]|下が[りるっ]|今後|これからは|戻(?:す|し|った|り)|→")
 FROM_NOW = re.compile(r"(?:\d{1,2}月|今月|来月|来週|今日|本日|明日|\d{1,2}日)(?:から|より|付で)")
 DECIDED = re.compile(r"(?:に|と)な(?:っ(?!て[いおる])|り|る)|でいいことに|でよいことに|に(?:する|した|します|しました)(?=$|こと|と決|予定)|ことにし|に(?:決ま|決め|決定|確定)")
 PROPOSAL = re.compile(
@@ -418,33 +419,43 @@ def _read_words(sentence: str, mode: str, found: list, topics: list[_Topic], car
 
 # --- comparing two notes ---------------------------------------------------
 
+@lru_cache(maxsize=None)
 def _surroundings(fact: Fact) -> tuple[set[str], set[str]]:
-    """Names in quotes, and the other nouns, that a note gives besides the fact itself."""
-    quoted = set(re.findall(r"[「『](.+?)[」』]", fact.text))
-    rest = fact.text.replace(fact.value, " ").replace(fact.previous_value or fact.value, " ").replace(fact.head, " ")
+    """Names (quoted, or numbered like 顧客12) and other nouns that a note gives besides the fact itself."""
+    rest = fact.text
+    for known in (fact.value, fact.previous_value, fact.head):
+        rest = rest.replace(known, " ") if known else rest
+    names = set(re.findall(r"[「『](.+?)[」』]", rest)) | set(re.findall(r"[一-龥々ァ-ヴーA-Za-z]{2,}\d+", rest))
     words = {w for w in re.findall(r"[一-龥々ァ-ヴーA-Za-z]{3,}", VALUE.sub(" ", rest)) if not CHANGE.search(w)}
-    return quoted, words
+    return names, words
 
 
-def _match(old: Fact, new: Fact) -> str | None:
-    """Whether two facts are about the same thing: "same", "unclear" or None."""
+def _mentions(text: str, name: str) -> bool:
+    """`name` occurs in full: 顧客1 is not mentioned by 顧客12."""
+    at = text.find(name)
+    while at >= 0:
+        around = text[at - 1:at] + name[0], name[-1] + text[at + len(name):at + len(name) + 1]
+        if not any(re.fullmatch(r"\d\d|[A-Za-z][A-Za-z]", pair) for pair in around):
+            return True
+        at = text.find(name, at + 1)
+    return False
+
+
+def _about_same(old: Fact, new: Fact) -> bool:
+    """Whether two facts are about the same thing. A vaguer mention ("会議" for "営業会議") is not enough."""
+    named = all(_mentions(new.text, q) for q in old.qualifiers)
+    if old.head != new.head:
+        # "AではなくB", in a note that names the thing without naming the attribute.
+        return bool(new.previous and old.qualifiers and named and _same(old.kind, old.key, new.previous))
+    if not named or not all(_mentions(old.text, q) for q in new.qualifiers):
+        return False
     (old_names, old_words), (new_names, new_words) = _surroundings(old), _surroundings(new)
     if old_names and new_names and not old_names & new_names:
-        return None
+        return False
     if not old.qualifiers and not new.qualifiers and _known(old.head) and not old_names & new_names:
         # "責任者は佐藤さん" does not say whose; each note naming something else means two things.
-        if old_words - new_words and new_words - old_words:
-            return None
-    if new.previous and _same(old.kind, old.key, new.previous) and any(t in new.text for t in (old.head, *old.qualifiers)):
-        return "same"  # "AではなくB", in a note that names the thing
-    if old.head != new.head:
-        vague = new.mode == "change" and not new.qualifiers and len(new.head) >= 2 and old.head.endswith(new.head)
-        return "unclear" if vague else None
-    if all(q in new.text for q in old.qualifiers) and all(q in old.text for q in new.qualifiers):
-        return "same"
-    if new.qualifiers or "「" in new.text or re.search(r"さん|様", new.text):
-        return None
-    return "unclear" if new.mode == "change" else None
+        return not (old_words - new_words and new_words - old_words)
+    return True
 
 
 def _over(old: Fact, new: Fact, grace: int) -> bool:
@@ -459,15 +470,11 @@ def compare(old: Fact, new: Fact) -> str | None:
         return None
     if new.kind == "cancel" and old.kind != "cancel":
         described = old.kind.startswith(("when", "time", "frequency", "text", "count", "person"))
-        return UPDATE if described and _match(old, new) == "same" and not _over(old, new, 0) else None
-    if old.kind != new.kind or _same(old.kind, old.key, new.key):
-        return None
-    match = _match(old, new)
-    if match is None:
+        described = described and not CANCEL.search(old.text)
+        return UPDATE if described and _about_same(old, new) and not _over(old, new, 0) else None
+    if old.kind != new.kind or _same(old.kind, old.key, new.key) or not _about_same(old, new):
         return None
     cited = new.previous is not None and _same(old.kind, old.key, new.previous)
-    if match == "unclear" and not cited:
-        return None if _over(old, new, 0) else CONFLICT
     if old.day != new.day or new.mode == "change" and old.mode != "change":
         if new.mode == "change":
             return UPDATE if cited or not _over(old, new, 7) else None
@@ -543,25 +550,19 @@ class ChangeLog:
                 result.append(Change(UPDATE, fact, latest))
         return result + [c for c in self.open_conflicts() if record in (c.old.record, c.new.record)]
 
+    def earlier(self, record: str) -> list[tuple[Fact, list[Fact]]]:
+        """This note's values that still hold, each with the values it replaced, oldest first."""
+        result = []
+        for fact in self.facts.get(record, []):
+            replaced = {c.old for c in self.changes if c.kind == UPDATE and self.replaced_by(c.old) == fact}
+            if replaced and not self._newer.get(fact):
+                result.append((fact, sorted(replaced, key=lambda f: (f.day, f.id))))
+        return result
+
     def is_proposal(self, record: str) -> bool:
         """The note only talks about an undecided or dropped plan."""
         facts = self.facts.get(record, [])
         return bool(facts) and all(f.mode == "proposal" for f in facts)
-
-    def history(self, record: str) -> list[Fact]:
-        """Every value linked to this note's values by updates, oldest first."""
-        seen, pending = set(), list(self.facts.get(record, []))
-        links = defaultdict(set)
-        for change in self.changes:
-            if change.kind == UPDATE:
-                links[change.old].add(change.new)
-                links[change.new].add(change.old)
-        while pending:
-            fact = pending.pop()
-            if fact not in seen and links[fact]:
-                seen.add(fact)
-                pending += links[fact]
-        return sorted(seen, key=lambda f: (f.day, f.mode == "change", f.id))
 
 
 # --- keeping the result in the Core ----------------------------------------

@@ -242,12 +242,12 @@ class LongTermMemory:
         The note that holds the newer or disagreeing value is added when the
         search did not find it, so an old value never reaches the model alone.
         """
-        result, listed = [], {note["id"] for note in notes}
-        for note in notes:
-            remarks = []
+        result, waiting, listed = [], list(notes), {note["id"] for note in notes}
+        while waiting:
+            note, remarks = waiting.pop(0), []
             for change in self.changes.about(note["id"]):
-                other = change.new if change.old.record == note["id"] else change.old
-                mine = change.old if other is change.new else change.new
+                mine, other = ((change.old, change.new) if change.old.record == note["id"]
+                               else (change.new, change.old))
                 if change.kind == CONFLICT:
                     remarks.append(f"「{mine.value}」は{other.day}のメモの「{other.value}」と食い違い、どちらが正しいか未確認")
                 elif other.kind == "cancel":
@@ -256,12 +256,14 @@ class LongTermMemory:
                     remarks.append(f"「{mine.value}」は古い情報。{other.day}に「{other.value}」へ変わった")
                 if other.record not in listed:
                     listed.add(other.record)
-                    notes = [*notes, {"id": other.record, **self.records[other.record]}]
+                    waiting.append({"id": other.record, **self.records[other.record]})
+            for fact, earlier in self.changes.earlier(note["id"]):
+                values = "、".join(f"「{old.value}」（{old.day}）" for old in earlier)
+                remarks.append(f"「{fact.value}」の前は{values}")
             if self.changes.is_proposal(note["id"]):
                 remarks.append("決定ではない")
             result.append({**note, "text": note["text"] + (f"（注: {'。'.join(remarks)}）" if remarks else "")})
-        found = {note["id"] for note in result}
-        return result + (self.with_changes([n for n in notes if n["id"] not in found]) if len(notes) > len(result) else [])
+        return result
 
 
 def answer(question: str, notes: list[dict[str, str]],

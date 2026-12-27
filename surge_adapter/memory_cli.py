@@ -45,8 +45,9 @@ def _run(args: argparse.Namespace) -> int:
         notes = [{"date": args.date, "text": line} for line in lines if line.strip()]
         with SemanticCoreBridge(args.store) as core:
             memory = LongTermMemory(core)
+            before = len(memory.changes.changes)
             print(f"{memory.add_records(notes)}件を保存しました（合計{len(memory.records)}件）。")
-            for change in memory.changes.changes:
+            for change in memory.changes.changes[before:]:
                 print(change.describe())
         return 0
     if args.command == "changes":
