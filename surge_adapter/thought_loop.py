@@ -20,121 +20,106 @@ from surge_adapter.thought_memory import (
 NONE = "なし"
 NOT_FOUND = {"found": False, "answer": "記録にありません"}
 
-# Examples are about a school on purpose: they show the format, not business vocabulary.
-ANSWER_SYSTEM = """業務メモをもとに質問に答えます。渡された情報だけを根拠にします。
-日付の新しい情報が古い情報を上書きします。案だけで決まらなかったことは答えにしません。
-[ ] の中はメモを書いた日です。answer には答えだけを短く書き、情報の中に答えがなければ「なし」と書きます。
 
-例
-情報:
+@dataclass(frozen=True)
+class Prompt:
+    """A rule, worked examples shown to the model as earlier turns, and the shape of the reply."""
+    rule: str
+    examples: tuple[tuple[str, dict[str, Any]], ...]
+    schema: dict[str, Any]
+    max_tokens: int
+
+    def messages(self, user: str) -> list[dict[str, str]]:
+        turns = [{"role": "system", "content": self.rule}]
+        for asked, reply in self.examples:
+            turns += [{"role": "user", "content": asked},
+                      {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)}]
+        return turns + [{"role": "user", "content": user}]
+
+
+def shape(**properties: Any) -> dict[str, Any]:
+    """Object schema with every field required; an int is the length limit of a string."""
+    return {"type": "object", "additionalProperties": False, "required": list(properties), "properties": {
+        k: {"type": "string", "maxLength": v} if isinstance(v, int) else v for k, v in properties.items()}}
+
+
+# Examples are about a school on purpose: they show the format, not business vocabulary.
+_NOTES = """情報:
 - [2025-04-02] 合唱部の部長は青木さん。発表会は9月3日に決まった。
 - [2025-06-01] 合唱部の部長が上野さんに代わった。
-質問: 合唱部の今の部長は誰ですか?
-{"answer":"上野さん"}
-質問: 合唱部の発表会はいつですか?
-{"answer":"9月3日"}
-質問: 合唱部の部費はいくらですか?
-{"answer":"なし"}"""
-ANSWER_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["answer"],
-    "properties": {"answer": {"type": "string", "maxLength": 200}}}
+質問: """
+ANSWER = Prompt(
+    "業務メモをもとに質問に答えます。渡された情報だけを根拠にします。"
+    "日付の新しい情報が古い情報を上書きします。案だけで決まらなかったことは答えにしません。"
+    "[ ] の中はメモを書いた日です。answer には答えだけを短く書き、情報の中に答えがなければ「なし」と書きます。",
+    ((_NOTES + "合唱部の今の部長は誰ですか?", {"answer": "上野さん"}),
+     (_NOTES + "合唱部の部費はいくらですか?", {"answer": NONE}),
+     (_NOTES + "合唱部の発表会はいつですか?", {"answer": "9月3日"})),
+    shape(answer=200), 200)
 
-KIND_SYSTEM = """質問の種類を見分けます。
-about: 質問に出てくる人名や件名を、そのまま書き写す。
-pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何件・何回あったか 合計=全部足した金額や量 一覧=経緯や一覧
+KIND = Prompt(
+    "質問の組み立てを見分けます。\n"
+    "about: 質問に出てくる人名や件名を、そのまま書き写す。\n"
+    "through: 答えを知るために、先に誰か・何かを突き止める必要があるときの、その役割。"
+    "「合唱部の部長の誕生日」なら部長。必要なければ「なし」。\n"
+    "wanted: 知りたいこと。\n"
+    "pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何回・何件あったか "
+    "合計=全部足した金額や量 一覧=経緯や一覧",
+    (("質問: 会報の締め切りはいつですか?",
+      {"about": "会報", "through": NONE, "wanted": "締め切り", "pick": LATEST}),
+     ("質問: 合唱部の今の部長の誕生日はいつですか?",
+      {"about": "合唱部", "through": "部長", "wanted": "誕生日", "pick": LATEST}),
+     ("質問: 体育館の雨漏りは今までに何回ありましたか?",
+      {"about": "体育館", "through": NONE, "wanted": "雨漏りの回数", "pick": COUNT}),
+     ("質問: 図書室の本はどの店から買いましたか?",
+      {"about": "図書室", "through": NONE, "wanted": "本を買った店", "pick": LATEST}),
+     ("質問: 花壇の当番は、もともと誰でしたか?",
+      {"about": "花壇", "through": NONE, "wanted": "当番", "pick": FIRST}),
+     ("質問: 園芸部をいままとめている部長は、どのクラスの人ですか?",
+      {"about": "園芸部", "through": "部長", "wanted": "クラス", "pick": LATEST}),
+     ("質問: 石田さんの本の購入費は全部でいくらですか?",
+      {"about": "石田さん", "through": NONE, "wanted": "本の購入費", "pick": SUM}),
+     ("質問: 体育祭の予算は今いくらですか?",
+      {"about": "体育祭", "through": NONE, "wanted": "予算", "pick": LATEST}),
+     ("質問: 文化祭の会場はどう変わってきましたか?",
+      {"about": "文化祭", "through": NONE, "wanted": "会場の移り変わり", "pick": LIST}),
+     ("質問: 青木さんの住所はどこですか?",
+      {"about": "青木さん", "through": NONE, "wanted": "住所", "pick": LATEST})),
+    shape(about=40, through=20, wanted=30, pick={"enum": list(PICKS)}), 120)
 
-質問: 会報の締め切りはいつですか?
-{"about":"会報","pick":"最新"}
-質問: 体育館の雨漏りは今までに何回ありましたか?
-{"about":"体育館","pick":"件数"}
-質問: 体育祭の予算は今いくらですか?
-{"about":"体育祭","pick":"最新"}
-質問: 花壇の当番は、もともと誰でしたか?
-{"about":"花壇","pick":"最初"}
-質問: 石田さんの本の購入費は全部でいくらですか?
-{"about":"石田さん","pick":"合計"}
-質問: 合唱部の今の部長の誕生日はいつですか?
-{"about":"合唱部","pick":"最新"}
-質問: 音楽室の修理で壊れた窓は何枚でしたか?
-{"about":"音楽室","pick":"件数"}
-質問: 文化祭の会場はどう変わってきましたか?
-{"about":"文化祭","pick":"一覧"}
-質問: 青木さんの住所はどこですか?
-{"about":"青木さん","pick":"最新"}"""
-KIND_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["about", "pick"],
-    "properties": {"about": {"type": "string", "maxLength": 40}, "pick": {"enum": list(PICKS)}}}
+READ = Prompt(
+    "メモ1件に、質問の答えになる言葉が書かれているかを調べます。"
+    "書かれていれば、その言葉だけをメモのまま短く書き写します。書かれていなければ「なし」と書きます。"
+    "別の人や別の件の話、案だけで決まらなかった話は「なし」です。値が変わったときは、変わった後の値だけを書きます。",
+    (("質問: 合唱部の今の部長は誰ですか?\nメモ: 合唱部の部長が上野さんに代わった。", {"answer": "上野さん"}),
+     ("質問: 合唱部の今の部長は誰ですか?\nメモ: 合唱部の楽譜を石田さんが整理した。", {"answer": NONE}),
+     ("質問: 発表会はいつですか?\nメモ: 発表会は9月3日ではなく9月10日になった。", {"answer": "9月10日"}),
+     ("質問: 発表会はいつですか?\nメモ: 発表会を10月1日にする話が出たが、やめることになった。", {"answer": NONE}),
+     ("質問: 石田さんの本の購入費は全部でいくらですか?\nメモ: 石田さんが本を購入。代金は2,400円。",
+      {"answer": "2,400円"}),
+     ("質問: 部費は今いくらですか?\nメモ: 部費が500円から600円に上がった。", {"answer": "600円"}),
+     ("質問: 図書室の本はどの店から買いましたか?\nメモ: 図書室の本が南町書店から届いた。係は青木さん。",
+      {"answer": "南町書店"})),
+    shape(answer=40), 60)
 
-SPLIT_SYSTEM = """質問が「誰か」や「何か」を経由しているかを見分けます。
-「合唱部の部長の誕生日」のように、間にいる人や物が分からないと答えを調べられない質問だけを2つに分けます。
-first: 先に調べる質問。分けなくてよければ「なし」。
-then: 次に調べる質問。first の答えが入るところは ＜1＞ と書く。分けなくてよければ「なし」。
+HAPPENED = Prompt(
+    "質問で数えたい出来事が、メモ1件に書かれているかを「はい」「いいえ」で答えます。",
+    (("質問: 体育館の雨漏りは今までに何回ありましたか?\nメモ: 体育館で雨漏り。バケツを置いて対応した。",
+      {"answer": "はい"}),
+     ("質問: 体育館の雨漏りは今までに何回ありましたか?\nメモ: 体育館の床を青木さんが掃除した。",
+      {"answer": "いいえ"}),
+     ("質問: 図書室の本の紛失は何件ですか?\nメモ: 図書室の本の並べ方を見直すことになった。",
+      {"answer": "いいえ"}),
+     ("質問: 図書室の本の紛失は何件ですか?\nメモ: 図書室で本がなくなっていると連絡。石田さんが見つけて棚に戻した。",
+      {"answer": "はい"})),
+    shape(answer={"enum": ["はい", "いいえ"]}), 20)
 
-質問: 会報の締め切りはいつですか?
-{"first":"なし","then":"なし"}
-質問: 合唱部の今の部長の誕生日はいつですか?
-{"first":"合唱部の今の部長は誰ですか?","then":"＜1＞の誕生日はいつですか?"}
-質問: 体育祭の予算は今いくらですか?
-{"first":"なし","then":"なし"}
-質問: 図書室の本はどの店から買いましたか?
-{"first":"なし","then":"なし"}
-質問: 園芸部をいままとめている部長は、どのクラスの人ですか?
-{"first":"園芸部のいまの部長は誰ですか?","then":"＜1＞はどのクラスの人ですか?"}
-質問: 花壇の当番は、もともと誰でしたか?
-{"first":"なし","then":"なし"}
-質問: 青木さんの住所はどこですか?
-{"first":"なし","then":"なし"}"""
-SPLIT_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["first", "then"],
-    "properties": {"first": {"type": "string", "maxLength": 60}, "then": {"type": "string", "maxLength": 60}}}
-
-READ_SYSTEM = """メモ1件に、質問の答えになる言葉が書かれているかを調べます。
-書かれていれば、その言葉だけをメモのまま短く書き写します。書かれていなければ「なし」と書きます。
-別の人や別の件の話、案だけで決まらなかった話は「なし」です。
-
-質問: 合唱部の今の部長は誰ですか?
-メモ: 合唱部の部長が上野さんに代わった。
-{"answer":"上野さん"}
-質問: 合唱部の今の部長は誰ですか?
-メモ: 合唱部の楽譜を石田さんが整理した。
-{"answer":"なし"}
-質問: 発表会はいつですか?
-メモ: 発表会は9月3日ではなく9月10日になった。
-{"answer":"9月10日"}
-質問: 発表会はいつですか?
-メモ: 発表会を10月1日にする話が出たが、やめることになった。
-{"answer":"なし"}
-質問: 石田さんの本の購入費は全部でいくらですか?
-メモ: 石田さんが本を購入。代金は2,400円。
-{"answer":"2,400円"}
-質問: 図書室の本はどの店から買いましたか?
-メモ: 図書室の本が南町書店から届いた。係は青木さん。
-{"answer":"南町書店"}"""
-
-COUNT_SYSTEM = """質問で数えたい出来事が、メモ1件に書かれているかを「はい」「いいえ」で答えます。
-
-質問: 体育館の雨漏りは今までに何回ありましたか?
-メモ: 体育館で雨漏り。バケツを置いて対応した。
-{"answer":"はい"}
-質問: 体育館の雨漏りは今までに何回ありましたか?
-メモ: 体育館の床を青木さんが掃除した。
-{"answer":"いいえ"}
-質問: 図書室の本の紛失は何件ですか?
-メモ: 図書室の本の並べ方を見直すことになった。
-{"answer":"いいえ"}
-質問: 図書室の本の紛失は何件ですか?
-メモ: 図書室で本がなくなっていると連絡。石田さんが見つけて棚に戻した。
-{"answer":"はい"}"""
-READ_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["answer"],
-    "properties": {"answer": {"type": "string", "maxLength": 40}}}
-COUNT_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["answer"],
-    "properties": {"answer": {"enum": ["はい", "いいえ"]}}}
+# A question without any of these cannot be asking for a number of things or a total.
+QUANTITY = re.compile("何|いく|数|計|総|全部|足|トータル")
 
 
 class ChatModel(Protocol):
-    def complete(self, system: str, user: str, schema: dict[str, Any], max_tokens: int) -> dict[str, Any]: ...
+    def complete(self, prompt: Prompt, user: str) -> dict[str, Any]: ...
 
 
 @dataclass
@@ -143,15 +128,16 @@ class LocalChatModel:
     base_url: str = "http://127.0.0.1:8080"
     timeout: float = 600.0
     template_kwargs: dict[str, Any] = field(default_factory=lambda: {"enable_thinking": False})
+    extra_tokens: int = 0  # room for a model that reasons before it replies
     calls: list[dict[str, Any]] = field(default_factory=list)
 
-    def complete(self, system: str, user: str, schema: dict[str, Any], max_tokens: int) -> dict[str, Any]:
+    def complete(self, prompt: Prompt, user: str) -> dict[str, Any]:
         body = {
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": 0, "max_tokens": max_tokens, "cache_prompt": True,
+            "messages": prompt.messages(user), "temperature": 0,
+            "max_tokens": prompt.max_tokens + self.extra_tokens, "cache_prompt": True,
             "chat_template_kwargs": self.template_kwargs,
             "response_format": {"type": "json_schema", "json_schema": {
-                "name": "reply", "strict": True, "schema": schema}}}
+                "name": "reply", "strict": True, "schema": prompt.schema}}}
         request = urllib.request.Request(
             self.base_url.rstrip("/") + "/v1/chat/completions",
             json.dumps(body, ensure_ascii=False).encode("utf-8"), {"Content-Type": "application/json"})
@@ -219,34 +205,36 @@ class ThoughtLoop:
         if plan is None:
             plan = self._plan(question)
             self.memory.add_plan(run, question, plan)
-        steps, value = self.memory.steps(run), ""
-        for number, planned in enumerate(plan):
-            if number < len(steps):
-                step = steps[number]
-            else:
-                step = self.memory.add_step(
-                    run, number, planned["ask"].replace("＜1＞", value), planned["about"] or value, planned["pick"])
-            if not step["read"]:  # new, or left open by a crash
-                self.memory.add_findings(step, self._read(step))
-            value = resolve(step["pick"], self.memory.findings(step["id"]))
-            if value is None:
-                break
-        answer = self._answer(question, self.memory.steps(run), value)
+        done, last, value = iter(self.memory.steps(run)), None, None  # finished before a restart
+        for planned in plan:
+            if planned["follows"] and value is None:
+                continue  # the step it builds on found nothing
+            if last and not planned["follows"] and self.memory.findings(self.memory.steps(run)[0]["id"]):
+                break  # the detour worked, whatever it led to; no fallback
+            last = next(done, None) or self.memory.add_step(
+                run, len(self.memory.steps(run)), planned["ask"].replace("＜1＞", value or ""),
+                planned["about"] or value, planned["pick"])
+            if not last["read"]:  # new, or left open by a crash
+                self.memory.add_findings(last, self._read(last))
+            value = resolve(last["pick"], self.memory.findings(last["id"]))
+        answer = self._answer(question, last, value)
         self.memory.add_answer(run, answer)
         return {**answer, "run": run, "reused": False}
 
-    def _plan(self, question: str) -> list[dict[str, str]]:
-        """One step, or two when the question goes through somebody or something unnamed.
-        A second step has no `about`: it is about whatever the first step finds."""
-        kind = self.model.complete(KIND_SYSTEM, f"質問: {question}", KIND_SCHEMA, 80)
-        last = {"ask": question, "about": kind["about"], "pick": kind["pick"]}
-        if kind["pick"] not in (LATEST, FIRST):
-            return [last]
-        split = self.model.complete(SPLIT_SYSTEM, f"質問: {question}", SPLIT_SCHEMA, 120)
-        then = re.sub(r"[＜<]1[＞>]", "＜1＞", split["then"])
-        if split["first"].strip() in ("", NONE) or "＜1＞" not in then:
-            return [last]
-        return [{**last, "ask": split["first"], "pick": LATEST}, {**last, "ask": then, "about": ""}]
+    def _plan(self, question: str) -> list[dict[str, Any]]:
+        """Ask the question as it stands, unless it goes through somebody or something unnamed.
+        Then find that first and ask about it, or fall back to the question if it is not found."""
+        kind = self.model.complete(KIND, f"質問: {question}")
+        pick, through = kind["pick"], kind["through"].strip()
+        if pick in (COUNT, SUM) and not QUANTITY.search(question):
+            pick = LATEST
+        direct = {"ask": question, "about": kind["about"], "pick": pick, "follows": False}
+        if (through in ("", NONE) or through not in question or through in kind["about"]
+                or through in kind["wanted"]):
+            return [direct]
+        return [{**direct, "ask": f"「{kind['about'].strip('「」')}」の今の{through}は誰ですか?", "pick": LATEST},
+                {"ask": f"＜1＞の{kind['wanted']}は何ですか?", "about": "", "pick": pick, "follows": True},
+                direct]
 
     def _read(self, step: dict[str, Any]) -> list[dict[str, str]]:
         """Read the best-ranked records one at a time; small models mix up records read together."""
@@ -258,8 +246,7 @@ class ThoughtLoop:
         for key in ranked[:self.max_records if single else self.max_listed]:
             text = self.memory.records[key]["text"]
             value = self.model.complete(
-                COUNT_SYSTEM if counting else READ_SYSTEM, f"質問: {step['ask']}\nメモ: {text}",
-                COUNT_SCHEMA if counting else READ_SCHEMA, 60)["answer"].strip()
+                HAPPENED if counting else READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
             if counting:
                 value = text[:40] if value == "はい" else NONE
             # A value that is not in the record was invented.
@@ -272,16 +259,16 @@ class ThoughtLoop:
                     break
         return findings
 
-    def _answer(self, question: str, steps: list[dict[str, Any]], value: str | None) -> dict[str, Any]:
+    def _answer(self, question: str, step: dict[str, Any], value: str | None) -> dict[str, Any]:
         """Return the settled value as is; only open-ended lists need the model to word them."""
-        if not self.memory.findings(steps[-1]["id"]):
+        findings = self.memory.findings(step["id"])
+        if not findings:
             return dict(NOT_FOUND)
-        if value is not None and steps[-1]["pick"] != LIST:
+        if value is not None and step["pick"] != LIST:
             return {"found": True, "answer": value}
-        return self._word(question, steps)
+        return self._word(question, [step])
 
     def _word(self, question: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
-        notes = "\n".join("\n".join([f"■ {step['ask']}"] + [
-            f"- [{f['date']}] {f['value']}" for f in self.memory.findings(step["id"])]) for step in steps)
-        return as_answer(self.model.complete(
-            ANSWER_SYSTEM, f"情報:\n{notes}\n質問: {question}", ANSWER_SCHEMA, 200))
+        notes = "\n".join(f"- [{f['date']}] {step['ask']} → {f['value']}"
+                          for step in steps for f in self.memory.findings(step["id"]))
+        return as_answer(self.model.complete(ANSWER, f"情報:\n{notes}\n質問: {question}"))

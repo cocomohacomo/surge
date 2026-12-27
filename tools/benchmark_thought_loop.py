@@ -25,7 +25,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import (  # noqa: E402
-    ANSWER_SCHEMA, ANSWER_SYSTEM, LocalChatModel, ThoughtLoop, as_answer)
+    ANSWER, LocalChatModel, Prompt, ThoughtLoop, as_answer, shape)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -35,7 +35,7 @@ MODELS = {
     "qwen3.5-2b": {"repo": "unsloth/Qwen3.5-2B-GGUF", "file": "Qwen3.5-2B-Q4_K_M.gguf"},
     "qwen3.5-4b": {"repo": "unsloth/Qwen3.5-4B-GGUF", "file": "Qwen3.5-4B-Q4_K_M.gguf"},
     "gpt-oss-20b": {"repo": "ggml-org/gpt-oss-20b-GGUF", "file": "gpt-oss-20b-MXFP4.gguf",
-                    "template": {"reasoning_effort": "medium"}, "reasoning_tokens": 3000},
+                    "template": {"reasoning_effort": "medium"}, "extra_tokens": 3000},
 }
 # context: tokens the server may hold; window: characters of records placed in one prompt
 METHODS = {
@@ -51,17 +51,15 @@ METHODS = {
 class PlainNotesLoop(ThoughtLoop):
     """Ablation: the same steps, but the model settles the answer from the notes by itself."""
 
-    def _answer(self, question, steps, value):
-        return self._word(question, steps)
+    def _answer(self, question, step, value):
+        return self._word(question, self.memory.steps(self.memory.run_id(question)))
 
 
-QUOTE_SYSTEM = ANSWER_SYSTEM.replace("answer には", "先に quotes に関係するメモの内容を書き出します。answer には")
-for _answer, _quotes in (("上野さん", '"4/2 青木さん","6/1 上野さんに代わった"'), ("9月3日", '"4/2 発表会は9月3日"'), ("なし", "")):
-    QUOTE_SYSTEM = QUOTE_SYSTEM.replace(f'{{"answer":"{_answer}"}}', f'{{"quotes":[{_quotes}],"answer":"{_answer}"}}')
-QUOTE_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["quotes", "answer"],
-    "properties": {"quotes": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 40}},
-                   **ANSWER_SCHEMA["properties"]}}
+QUOTE = Prompt(
+    ANSWER.rule.replace("answer には", "先に quotes に関係するメモの内容を書き出します。answer には"),
+    tuple((asked, {"quotes": quotes, **reply}) for (asked, reply), quotes in zip(
+        ANSWER.examples, (["4/2 青木さん", "6/1 上野さんに代わった"], [], ["4/2 発表会は9月3日"]))),
+    shape(quotes={"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 40}}, answer=200), 600)
 
 
 def line(record):
@@ -81,10 +79,8 @@ def one_call(model, memory, question, method):
             chosen.append(key)
         keys = sorted(chosen)
     text = "\n".join(line(memory.records[k]) for k in keys)
-    quote = METHODS[method].get("quote")
-    return as_answer(model.complete(
-        QUOTE_SYSTEM if quote else ANSWER_SYSTEM, f"情報:\n{text}\n質問: {question}",
-        QUOTE_SCHEMA if quote else ANSWER_SCHEMA, 600 if quote else 200))
+    prompt = QUOTE if METHODS[method].get("quote") else ANSWER
+    return as_answer(model.complete(prompt, f"情報:\n{text}\n質問: {question}"))
 
 
 # --- scoring ---------------------------------------------------------------
@@ -121,14 +117,6 @@ def mcnemar(a, b):
 
 
 # --- measurement -----------------------------------------------------------
-
-class ReasoningModel(LocalChatModel):
-    """Reference model that thinks before answering, so it needs a larger reply budget."""
-    reasoning_tokens = 0
-
-    def complete(self, system, user, schema, max_tokens):
-        return super().complete(system, user, schema, max_tokens + self.reasoning_tokens)
-
 
 def serve(model_path, context):
     threads = os.environ.get("SURGE_MODEL_THREADS", "4")
@@ -191,8 +179,8 @@ def run(name, method, split, seeds, output):
     spec = MODELS[name]
     revision = HfApi().model_info(spec["repo"]).sha
     path = hf_hub_download(spec["repo"], spec["file"], revision=revision)
-    model = ReasoningModel(f"http://127.0.0.1:{PORT}", 3600.0, spec.get("template", {"enable_thinking": False}))
-    model.reasoning_tokens = spec.get("reasoning_tokens", 0)
+    model = LocalChatModel(f"http://127.0.0.1:{PORT}", 3600.0, spec.get("template", {"enable_thinking": False}),
+                           spec.get("extra_tokens", 0))
     server, rows = serve(path, METHODS[method]["context"]), []
     try:
         for seed in seeds:
