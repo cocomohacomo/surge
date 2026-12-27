@@ -28,8 +28,13 @@ def _notes(count: int) -> list[dict[str, str]]:
     places = ("品川", "大阪", "名古屋", "福岡", "札幌", "仙台", "広島")
     subjects = ("在庫の確認", "契約書の更新", "採用面接", "展示会の準備", "システムの点検")
     texts = [fact for fact, _, _ in FACTS]
-    texts += [f"{places[i % 7]}支店の{subjects[i % 5]}について、案件{i}番の打ち合わせを{i % 12 + 1}月に行った。"
-              for i in range(count - len(texts))]
+    # Owners, deadlines, times and places give change detection values to compare.
+    kinds = (
+        lambda i: f"{places[i % 7]}支店の{subjects[i % 5]}について、案件{i}番の打ち合わせを{i % 12 + 1}月に行った。",
+        lambda i: f"案件{i}番の担当は社員{i % 40}で、期限は{i % 12 + 1}月{i % 28 + 1}日です。",
+        lambda i: f"案件{i // 8}番の期限は{i % 12 + 1}月{i % 28 + 1}日に変わりました。",
+        lambda i: f"{places[i % 7]}支店の{subjects[i % 5]}は{i % 28 + 1}日の{i % 9 + 9}時から、会議室{i % 6 + 3}で行う。")
+    texts += [kinds[i % 4](i) for i in range(count - len(texts))]
     return [{"date": "2026-01-01", "text": text} for text in texts]
 
 
