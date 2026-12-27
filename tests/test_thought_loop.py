@@ -9,7 +9,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from benchmark_thought_loop import correct, mentions  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import (  # noqa: E402
-    ANSWER, HAPPENED, KIND, READ, ThoughtLoop, one_side, total)
+    ANSWER, FORMS, HAPPENED, KIND, READ, ThoughtLoop, one_side, total)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -26,8 +26,8 @@ class ScriptedModel:
     """Answers each kind of call; reading is a lookup from cues in the prompt to a value."""
 
     def __init__(self, about="倉庫", pick="最新", through=(), wanted="責任者",
-                 cues=None, wording=None, fail_after=None):
-        self.kind = {"path": [about, *through, wanted], "pick": pick}
+                 cues=None, wording=None, fail_after=None, form="ほか"):
+        self.kind = {"path": [about, *through, wanted], "form": form, "pick": pick}
         self.cues, self.wording, self.fail_after = cues or {}, wording, fail_after
         self.prompts = {prompt.rule: [] for prompt in (KIND, READ, HAPPENED, ANSWER)}
 
@@ -109,6 +109,21 @@ class ThoughtLoopTests(unittest.TestCase):
         _, memory = self.open()
         model = ScriptedModel(about="佐藤さん", cues={"内線番号は1111": "9999"})
         self.assertFalse(ThoughtLoop(model, memory).run("佐藤さんの内線は?")["found"])
+
+    def test_the_name_asked_about_is_not_an_answer(self):
+        _, memory = self.open()
+        model = ScriptedModel(**{**HOP, "cues": {**HOP["cues"], "鈴木さんの内線番号は何|引き継ぐ": "鈴木さん"}})
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の内線は?")["answer"], "2222")
+
+    def test_a_value_of_the_wrong_form_is_dropped(self):
+        _, memory = self.open()
+        cues = {"番号は何|引き継ぐ": "「倉庫」の責任者", **HOP["cues"]}
+        model = ScriptedModel(**{**HOP, "cues": cues, "form": "番号"})
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者の内線は?")["answer"], "2222")
+        for form, good, bad in (("日時", "8月2日", "佐藤さん"), ("金額", "1,200万円", "8月2日"),
+                                ("番号", "2222", "8月2日"), ("場所", "大阪", "佐藤さん"), ("人", "佐藤さん", "2222")):
+            self.assertTrue(FORMS[form].fullmatch(good))
+            self.assertFalse(FORMS[form].fullmatch(bad))
 
     def test_records_naming_someone_else_are_not_read(self):
         _, memory = self.open()

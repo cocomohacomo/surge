@@ -57,29 +57,46 @@ ANSWER = Prompt(
      (_NOTES + "合唱部の発表会はいつですか?", {"answer": "9月3日"})),
     shape(answer=200), 200)
 
+_NUMBER = "[0-9〇一二三四五六七八九十]"
+# What a value has to look like. Loose on purpose: this only drops obvious mix-ups.
+FORMS = {
+    "人": re.compile("[^0-9]+"),
+    "会社": re.compile(".*(?<!さん)(?<!様)(?<!氏)"),
+    "場所": re.compile(".*(?<!さん)(?<!様)(?<!氏)"),
+    "日時": re.compile(f".*(?:{_NUMBER} *[年月日時/:-]|曜|旬|月末|週).*"),
+    "金額": re.compile(f"(?!.*月).*{_NUMBER}.*"),
+    "番号": re.compile(f"(?!.*[月円]).*{_NUMBER}.*"),
+    "ほか": re.compile(".*"),
+}
+
 KIND = Prompt(
     "質問の組み立てを見分けます。\n"
     "path: 質問がたどる順に、人名や件名、途中の役割、知りたいことを並べる。"
     "途中に別の人や物をはさまない質問なら2つ、はさむ質問なら3つ。最初の人名や件名は、そのまま書き写す。"
     "「今の」「当初の」のような時期の言葉は付けない。\n"
+    "form: 知りたいことの種類。人、会社、場所、日時、金額、番号、ほか\n"
     "pick: 最新=今の値や決まっている値 最初=変更される前の値 件数=何回・何件あったか "
     "合計=全部足した金額や量 一覧=経緯や一覧",
-    (("質問: 会報の締め切りはいつですか?", {"path": ["会報", "締め切り"], "pick": LATEST}),
-     ("質問: 合唱部の今の部長の誕生日はいつですか?", {"path": ["合唱部", "部長", "誕生日"], "pick": LATEST}),
-     ("質問: 体育館の雨漏りは今までに何回ありましたか?", {"path": ["体育館", "雨漏りの回数"], "pick": COUNT}),
-     ("質問: 図書室の本はどの店から買いましたか?", {"path": ["図書室", "本を買った店"], "pick": LATEST}),
-     ("質問: 花壇の当番は、もともと誰でしたか?", {"path": ["花壇", "当番"], "pick": FIRST}),
-     ("質問: 発表会は、当初どこで開くはずでしたか?", {"path": ["発表会", "開く場所"], "pick": FIRST}),
+    (("質問: 会報の締め切りはいつですか?", {"path": ["会報", "締め切り"], "form": "日時", "pick": LATEST}),
+     ("質問: 合唱部の今の部長の誕生日はいつですか?", {"path": ["合唱部", "部長", "誕生日"], "form": "日時", "pick": LATEST}),
+     ("質問: 体育館の雨漏りは今までに何回ありましたか?", {"path": ["体育館", "雨漏りの回数"], "form": "番号", "pick": COUNT}),
+     ("質問: 図書室の本はどの店から買いましたか?", {"path": ["図書室", "本を買った店"], "form": "会社", "pick": LATEST}),
+     ("質問: 花壇の当番は、もともと誰でしたか?", {"path": ["花壇", "当番"], "form": "人", "pick": FIRST}),
+     ("質問: 発表会は、当初どこで開くはずでしたか?", {"path": ["発表会", "開く場所"], "form": "場所", "pick": FIRST}),
      ("質問: 園芸部をいままとめている部長は、どのクラスの人ですか?",
-      {"path": ["園芸部", "部長", "クラス"], "pick": LATEST}),
-     ("質問: 石田さんの本の購入費は全部でいくらですか?", {"path": ["石田さん", "本の購入費"], "pick": SUM}),
-     ("質問: 体育祭の予算は今いくらですか?", {"path": ["体育祭", "予算"], "pick": LATEST}),
-     ("質問: 文化祭の会場はどう変わってきましたか?", {"path": ["文化祭", "会場の移り変わり"], "pick": LIST}),
+      {"path": ["園芸部", "部長", "クラス"], "form": "ほか", "pick": LATEST}),
+     ("質問: 合唱部の顧問がいる部屋を教えてください。",
+      {"path": ["合唱部", "顧問", "部屋"], "form": "場所", "pick": LATEST}),
+     ("質問: 変更後の球技大会の日程はどうなりましたか?",
+      {"path": ["球技大会", "日程"], "form": "日時", "pick": LATEST}),
+     ("質問: 石田さんの本の購入費は全部でいくらですか?", {"path": ["石田さん", "本の購入費"], "form": "金額", "pick": SUM}),
+     ("質問: 体育祭の予算は今いくらですか?", {"path": ["体育祭", "予算"], "form": "金額", "pick": LATEST}),
+     ("質問: 文化祭の会場はどう変わってきましたか?", {"path": ["文化祭", "会場の移り変わり"], "form": "場所", "pick": LIST}),
      ("質問: 3年2組の担任の先生に電話したいのですが、番号は何番ですか?",
-      {"path": ["3年2組", "担任の先生", "電話番号"], "pick": LATEST}),
-     ("質問: 青木さんの住所はどこですか?", {"path": ["青木さん", "住所"], "pick": LATEST})),
+      {"path": ["3年2組", "担任の先生", "電話番号"], "form": "番号", "pick": LATEST}),
+     ("質問: 青木さんの住所はどこですか?", {"path": ["青木さん", "住所"], "form": "場所", "pick": LATEST})),
     shape(path={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 40}},
-          pick={"enum": list(PICKS)}), 120)
+          form={"enum": list(FORMS)}, pick={"enum": list(PICKS)}), 120)
 
 READ = Prompt(
     "メモ1件に、質問の答えになる言葉が書かれているかを調べます。"
@@ -219,7 +236,7 @@ class ThoughtLoop:
                 run, len(self.memory.steps(run)), planned["ask"].replace("＜1＞", value or ""),
                 planned["about"] or value, planned["pick"])
             if not last["read"]:  # new, or left open by a crash
-                self.memory.add_findings(last, self._read(last))
+                self.memory.add_findings(last, self._read(last, planned["form"]))
             value = resolve(last["pick"], self.memory.findings(last["id"]))
         answer = self._answer(question, last, value)
         self.memory.add_answer(run, answer)
@@ -231,20 +248,27 @@ class ThoughtLoop:
         kind = self.model.complete(KIND, f"質問: {question}")
         about, *through, wanted = kind["path"]
         wanted = WHEN.sub("", wanted) or wanted
-        pick = kind["pick"]
+        pick, form = kind["pick"], kind["form"]
+        if re.search("回数|件数", wanted):
+            pick = COUNT
         if pick in (COUNT, SUM) and not QUANTITY.search(question):
             pick = LATEST
         if pick == LIST and not LISTING.search(question):
             pick = LATEST
+        if pick == SUM:
+            form = "ほか"  # total() checks amounts itself
         subject = f"「{about.strip('「」')}」"
-        direct = {"ask": f"{subject}の{wanted}は何ですか?" if pick == FIRST and not through else question, "about": about, "pick": pick, "follows": False}
+        ask = f"{subject}の{wanted}は何ですか?" if pick == FIRST and not through else question
+        direct = {"ask": ask, "about": about, "pick": pick, "form": form, "follows": False}
         if not through or pick not in (LATEST, FIRST):
             return [direct]
-        return [{**direct, "ask": f"{subject}の今の{through[0]}は誰ですか?", "pick": LATEST},
-                {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "pick": pick, "follows": True},
+        return [{**direct, "ask": f"{subject}の今の{through[0]}は誰ですか?", "pick": LATEST,
+                 "form": "人"},
+                {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "pick": pick,
+                 "form": form, "follows": True},
                 direct]
 
-    def _read(self, step: dict[str, Any]) -> list[dict[str, str]]:
+    def _read(self, step: dict[str, Any], form: str) -> list[dict[str, str]]:
         """Read the best-ranked records one at a time; small models mix up records read together."""
         ranked = self.memory.search(step["ask"])
         named = [k for k in ranked if normalize(step["about"]) in normalize(self.memory.records[k]["text"])]
@@ -257,8 +281,11 @@ class ThoughtLoop:
                 HAPPENED if counting else READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
             if counting:
                 value = text[:40] if value == "はい" else NONE
-            # A value that is not in the record was invented.
-            if value and value != NONE and normalize(value) in normalize(text):
+            # A value that is not in the record was invented, the subject's own name answers
+            # nothing, and a person is not a date.
+            fits = counting or FORMS[form].fullmatch(unicodedata.normalize("NFKC", value))
+            if (value and value != NONE and fits and normalize(value) in normalize(text)
+                    and normalize(value) != normalize(step["about"])):
                 findings.append({"record": key, "value": one_side(step["pick"], value) if single else value})
                 misses = 0
             else:

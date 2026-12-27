@@ -7,11 +7,13 @@ holds everything in between.
 ## One question
 
 1. **Classify.** One call names the subject, whether the question goes through
-   somebody unnamed ("the lead's extension"), and what to do with the values:
-   latest, first, count, sum or list.
+   somebody unnamed ("the lead's extension"), what the answer looks like (a
+   person, a date, an amount ...), and what to do with the values: latest,
+   first, count, sum or list.
 2. **Read.** The best-ranked records that name the subject are read one per call.
    The model copies the answer out of the record or says there is none. A value
-   that is not literally in the record is dropped.
+   that is not literally in the record, or does not look like the kind of answer
+   asked for, is dropped.
 3. **Write back.** Each value becomes a CLAIM that references its EVIDENCE. For
    the latest value, the newest CLAIM SUPERSEDES the older ones.
 4. **Continue.** If the question had a detour, the value just found becomes the
