@@ -26,7 +26,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 from compare_memory_projectors import peak_rss_mib as linux_peak_rss_mib, wilson  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
-    BigramIndex, EmbeddingIndex, LongTermMemory, ServerEmbedder, answer)
+    BigramIndex, EmbeddingIndex, LocalServerError, LongTermMemory, ServerEmbedder, answer)
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 
 FIXTURES = ROOT / "tests/fixtures/semantic"
@@ -91,6 +91,8 @@ def outcome(case, reply):
     """A confident wrong answer is worse than saying nothing was found."""
     if is_correct(case, reply):
         return "correct"
+    if reply["answer"].startswith("ERROR"):
+        return "error"
     return "wrong_answer" if reply["found"] else "missed"
 
 
@@ -143,7 +145,7 @@ def run(output, model, splits):
                     "top1": share(first), "top3": share(third), "top3_by_kind": by_kind(placed, third)}
         report["embedding_model"] = {"repo": EMBEDDING[0], "revision": revision, "peak_rss_mib": peak_rss_mib(embed_pid)}
     with server(*CHAT[model], 8080, "--jinja", "-c", "4096", "--cache-ram", "0",
-                "--ctx-checkpoints", "8") as (chat_url, chat_pid, revision):
+                "--ctx-checkpoints", "2") as (chat_url, chat_pid, revision):
         report["revision"] = revision
         answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
         for split in splits:
@@ -151,7 +153,10 @@ def run(output, model, splits):
             correct, seconds, outcomes = [], [], Counter()
             for case in asked:
                 started = time.perf_counter()
-                reply = answer(case["question"], found[case["id"]], chat_url)
+                try:
+                    reply = answer(case["question"], found[case["id"]], chat_url)
+                except LocalServerError as exc:  # e.g. a reply cut off; the user would see an error
+                    reply = {"found": True, "answer": f"ERROR {exc}"}
                 seconds.append(time.perf_counter() - started)
                 correct.append(is_correct(case, reply))
                 outcomes[outcome(case, reply)] += 1
