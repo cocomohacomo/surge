@@ -59,7 +59,8 @@ ROLES = {
     "embedding": (EMBEDDING_MODEL, ["--embeddings", "--pooling", "mean",
                                     "-c", "2048", "-b", "2048", "-ub", "2048"]),
     # Without these limits the server keeps old prompts and can use over 6 GB.
-    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "1"]),
+    # One checkpoint is too few: the shared instructions would be read again every time.
+    "chat": (CHAT_MODEL, ["--jinja", "-c", "4096", "--cache-ram", "0", "--ctx-checkpoints", "2"]),
 }
 
 
