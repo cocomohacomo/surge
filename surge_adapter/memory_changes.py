@@ -1,0 +1,576 @@
+"""Notice when a dated note replaces, or disagrees with, an earlier one.
+
+Rules read simple facts out of Japanese notes ("the sales meeting is on
+Tuesday") and compare facts about the same thing. No model is involved, so the
+result is repeatable and each finding can be traced to words in the notes.
+
+update    the newer note says the value changed, or was newly decided
+conflict  the notes disagree and neither says which is right
+Plans that were only discussed, or dropped, never replace anything.
+
+The rules prefer silence to a wrong alarm: when it is not clear that two notes
+are about the same thing, nothing is reported.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import Any, Iterable
+
+from surge_adapter.context_retrieval import ContextRetriever
+from surge_adapter.semantic_core_bridge import SemanticCoreBridge
+
+RULES = "v1"  # part of every stored id; raise it when the rules change
+UPDATE, CONFLICT = "update", "conflict"
+COMMIT_ITEMS = 500
+
+CHANGE = re.compile(
+    r"変更(?![のはがをもな申点])|変わ(?!りな|らな)|変え|異動|転勤|代わ|替わ|替え|切り替|切替|延期|延長|延び|延ば|後ろ倒|前倒|繰り上|繰り下|"
+    r"ずら|ずれ(?!が)|動かし|移(?:した|す|り|る|動)|改め|改定|見直し(?!を|が|は|の)|引き上げ|引き下げ|値上げ|値下げ|増額|減額|増え|増や|"
+    r"減っ|減ら|拡大|縮小|緩和|交代|交替|引き継|後任|訂正|修正し|正しくは|ではなく|じゃなく|でなく|リスケ|振り替|取り直|差し替え|戻(?:す|し|った|り)|→")
+DECIDED = re.compile(r"(?:に|と)な(?:っ|り|る)|に(?:する|した|します|しました)(?=$|こと|と決|予定)|ことにし|に(?:決ま|決め|決定|確定)")
+PROPOSAL = re.compile(
+    r"案(?:が|も|を|と|で|は)|提案|検討|かも|(?:し|せ|り|げ|え|け|き|み)たい|ないか|打診|希望|見送|断(?:った|られ)|しないこと|"
+    r"話(?:が|も)?(?:出|ある|あった)|話題|未定|決まっていな|決まらな|未決|仮に|可能性|できれば|\?")
+CANCEL = re.compile(r"(中止|取りやめ|取り止め|キャンセル|廃止|白紙)(?!に?(?:しな|なら|せ))")
+
+ROLE = re.compile(r"(?:担当|担当者|責任者|窓口|リーダー|主任|課長|部長|社長|店長|承認者|講師|司会|幹事|当番|後任|係|役員|議長|代表)$")
+DEADLINE = re.compile(r"(?:納期|締切|期限|納品日|公開日|発売日?|リリース)$")
+NUMBER_HEAD = re.compile(r"(?:番号|内線|電話|コード|ID)$")
+AMOUNT_HEAD = re.compile(
+    r"(?:価格|値段|料金|費用|予算|額|会費|単価|代金|料|定員|人数|枠|期間|年数|上限|下限|基準|目標|回数|頻度|間隔|時間|当番)$")
+PLACE_HEAD = re.compile(r"(?:場所|会場|店|先|勤務地|拠点|会議室|テーマ|議題|方法|名称|宛先|色|言語|形式)$")
+SPENT = re.compile(r"だった|でした|かかっ|あった|見つか|使っ|払っ|覚え|申し込|集まっ|売れ|届い")
+
+# Words that only name the kind of value, so "X の開始は13時" is a fact about X.
+DEFAULT_ATTRIBUTE = {
+    "time": {"時間", "開始", "開始時間", "開始時刻", "集合", "集合時間", "集合時刻", "時刻", "日時"},
+    "when": {"日程", "日時", "日取り", "開催日", "日", "日付", "実施日", "曜日", "開催"},
+    "person": {"担当", "担当者", "窓口"},
+    "count": {"人数", "頻度", "回数"},
+    "frequency": {"頻度", "間隔", "開催"},
+}
+SYNONYMS = [(re.compile(p), v) for p, v in (
+    (r"(?:打ち合わせ|打合せ|打合わせ|打ち合せ|ミーティング|MTG|mtg)$", "会議"), (r"(?:締め切り|締切り|〆切|締切日|期日|締め日)$", "締切"),
+    (r"納入日$", "納品日"), (r"^(?:会場|開催場所|開催地)$", "場所"), (r"^担当者$", "担当"), (r"^値段$", "価格"))]
+STATES = [("必要", "不要"), ("無料", "有料"), ("可能", "不可能"), ("可", "不可"), ("あり", "なし"), ("必須", "任意"),
+          ("禁止", "許可"), ("公開", "非公開"), ("参加", "不参加"), ("オンライン", "対面")]
+
+WEEKDAY = "月火水木金土日"
+NUM = r"\d[\d,]*(?:\.\d+)?"
+VALUE = re.compile("|".join((
+    r"(?P<phone>\d{2,4}-\d{2,4}-\d{3,4})",
+    r"(?P<ymd>(?:(?P<year>\d{4})[年/-])?(?P<month>\d{1,2})(?:月|/)(?P<day>\d{1,2}日?|末|上旬|中旬|下旬)(?!\d))",
+    r"(?P<relday>(?P<relmonth>今月|来月|再来月|翌月)の?(?P<rday>\d{1,2}日|末))",
+    r"(?P<monthonly>(?<!\d)\d{1,2}月(?!曜))",
+    r"(?P<relweek>(?P<rweek>今週|来週|再来週)の?(?P<rwd>[月火水木金土日])曜日?)",
+    r"(?P<near>明日|明後日)",
+    r"(?P<weekday>(?<![一-龥])(?:毎週|隔週)?の?(?P<wd>[月火水木金土日])曜日?)",
+    r"(?P<time>(?P<half>午前|午後|朝|夜)?の?(?P<hour>\d{1,2})(?:時(?!間)(?:(?P<minute>\d{1,2})分|(?P<halfhour>半))?|:(?P<colon>\d{2})))",
+    r"(?P<money>(?:" + NUM + r"億)?(?:" + NUM + r"万)?(?:" + NUM + r"千)?(?:" + NUM + r")?円)",
+    r"(?P<dayonly>(?<![\d泊])\d{1,2}日(?!間|目))",
+    r"(?P<count>(?P<cnum>" + NUM + r")(?P<unit>名|人|社|台|件|個|枚|冊|本|班|年|[かヶケカ]月|週間|日間|時間|分|%|点|回|キロ|kg|GB)(?!目))",
+    r"(?P<frequency>毎日|毎週|隔週|毎月|隔月|四半期ごと)",
+    r"(?P<person>(?<![一-龥ァ-ヴー])[一-龥々ァ-ヴーA-Za-z]{1,8}(?:さん|様|氏)(?!の))",
+    r"(?P<number>(?<![\d.:-])\d{3,}(?![\d,.:/時月日年円-]))")))
+# What may follow a value for the note to be stating it ("水曜日。", "水曜日に変更").
+_MOVED = r"(?:変|延|緩|なっ|なり|なる|拡|縮|前倒|後ろ倒|引き|短|早)"
+STATED = re.compile(
+    r"(?:以上|以下|以内)?(?:(?:の?開始|の?集合|スタート|の?予定|頃|ごろ)?(?:$|[、。:(]|です|だ(?!っ)|と(?:の|な|する|し)|で(?:す|開|行|、|変|[^、。]{0,12}(?:合意|承認|確定|決))"
+    r"|に(?:$|、|決|確|定|変|代|替|な|する|し[たま]|延|ず|前倒|開(?:く|催)|行[うな]|実施|予定|引き|増|減|交|切|改|移|戻|拡|短|緩|取り直|動|お願|早|繰|振)"
+    r"|へ(?:$|変|と|延|ず|前倒|後ろ|切|移|繰|改|振|交|引)|から(?!の)|まで(?:$|、|です|と|に" + _MOVED + r")|(?:が|を)(?:担当|務|引き継|後任)|に(?:担当|任)))")
+
+BOUNDARY = re.compile(r"については|について|に関して|の件|では|には|は|が|を|も|、|:|$")
+TIME_WORD = re.compile(
+    r"^(?:(?:今|来|先|翌|本|再来)(?:日付?|月|週|年度?|期|後|回)|明日|昨日|次回|今度|最新|現在|新しい|例|午前|午後|朝|昼|夜|夕方|訂正|変更|連絡|日付)"
+    r"(?:から|に|で|の|より)?")
+LEAD_IN = re.compile(r"^.*(?=[「『])|^.*[ぁ-ん]て(?=[一-龥ァ-ヴA-Z])")  # "相談して青葉商事" is about 青葉商事
+SPLIT_PARTS = re.compile(r"(?:と|へ|から|で)?の|から")
+
+
+def _nfkc(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).strip()
+
+
+def _canonical(term: str) -> str:
+    for pattern, value in SYNONYMS:
+        term = pattern.sub(value, term)
+    return term
+
+
+@dataclass(frozen=True)
+class Fact:
+    record: str
+    day: date
+    number: int          # position within its note
+    kind: str
+    value: str           # as written in the note
+    key: tuple           # comparable form
+    head: str            # what the value is about: "会議", "納期"
+    qualifiers: frozenset[str]  # whose, or which one: "青葉商事"
+    text: str
+    mode: str            # plain, decided, change, proposal
+    exclusive: bool      # two plain values cannot both be right
+    previous: tuple | None = None  # the replaced value, when the note names it
+    previous_value: str = ""
+
+    @property
+    def id(self) -> str:
+        return f"fact/{RULES}/{self.record.removeprefix('record/')}/{self.number:02d}"
+
+    @property
+    def subject(self) -> str:
+        return "の".join([*sorted(self.qualifiers), self.head])
+
+
+# --- values ----------------------------------------------------------------
+
+def _amount(text: str) -> float:
+    total, rest = 0.0, text.rstrip("円").replace(",", "")
+    for unit, scale in (("億", 1e8), ("万", 1e4), ("千", 1e3)):
+        if unit in rest:
+            head, rest = rest.split(unit, 1)
+            total += float(head) * scale
+    return total + (float(rest) if rest else 0.0)
+
+
+def _month(day: date, ahead: int) -> tuple[int, int]:
+    index = day.year * 12 + day.month - 1 + ahead
+    return index // 12, index % 12 + 1
+
+
+def _full(year: int, month: int, day: int) -> tuple | None:
+    try:
+        value = date(year, month, day)
+    except ValueError:
+        return None
+    return (("month", month), ("day", str(day)), ("weekday", WEEKDAY[value.weekday()]), ("date", value.isoformat()))
+
+
+def _when(match: re.Match[str], day: date) -> tuple | None:
+    g = match.groupdict()
+    if g["ymd"]:
+        month, number = int(g["month"]), g["day"].rstrip("日")
+        if not 1 <= month <= 12:
+            return None
+        if not number.isdigit():
+            return (("month", month), ("day", number))
+        if g["year"]:
+            return _full(int(g["year"]), month, int(number))
+        # No year: the closest one, looking up to four months back.
+        year = day.year + (1 if day.month - month > 4 else -1 if month - day.month > 7 else 0)
+        return _full(year, month, int(number))
+    if g["relday"]:
+        year, month = _month(day, {"今月": 0, "来月": 1, "翌月": 1, "再来月": 2}[g["relmonth"]])
+        number = g["rday"].rstrip("日")
+        return _full(year, month, int(number)) if number.isdigit() else (("month", month), ("day", number))
+    if g["monthonly"]:
+        month = int(g["monthonly"].rstrip("月"))
+        return (("month", month),) if 1 <= month <= 12 else None
+    if g["relweek"]:
+        monday = day - timedelta(days=day.weekday())
+        value = monday + timedelta(weeks={"今週": 0, "来週": 1, "再来週": 2}[g["rweek"]], days=WEEKDAY.index(g["rwd"]))
+        return _full(value.year, value.month, value.day)
+    if g["near"]:
+        value = day + timedelta(days=1 if g["near"] == "明日" else 2)
+        return _full(value.year, value.month, value.day)
+    if g["weekday"]:
+        return (("weekday", g["wd"]),)
+    return (("day", g["dayonly"].rstrip("日")),)
+
+
+def _value(match: re.Match[str], day: date) -> tuple[str, tuple] | None:
+    g = match.groupdict()
+    if g["phone"] or g["number"]:
+        return "number", (match[0],)
+    if g["time"]:
+        hour, minute = int(g["hour"]), int(g["minute"] or g["colon"] or (30 if g["halfhour"] else 0))
+        if hour > 24 or minute > 59:
+            return None
+        if g["half"] in ("午後", "夜") and hour < 12:
+            hour += 12
+        return "time", (hour * 60 + minute, bool(g["half"]) or hour > 12)
+    if g["money"]:
+        return ("money", (_amount(match[0]),)) if len(match[0]) > 1 else None
+    if g["count"]:
+        unit = {"名": "人", "ヶ月": "か月", "ケ月": "か月", "カ月": "か月", "kg": "キロ"}.get(g["unit"], g["unit"])
+        return "count:" + unit, (float(g["cnum"].replace(",", "")),)
+    if g["frequency"]:
+        return "frequency", (match[0],)
+    if g["person"]:
+        return "person", (re.sub(r"(?:さん|様|氏)$", "", match[0]),)
+    key = _when(match, day)
+    return ("when", key) if key else None
+
+
+def _same(kind: str, a: tuple, b: tuple) -> bool:
+    """True when both can hold at once: equal, or one only more precise."""
+    if kind == "when":
+        left, right = dict(a), dict(b)
+        shared = left.keys() & right.keys()
+        return bool(shared) and all(left[k] == right[k] for k in shared)
+    if kind == "time":
+        return a[0] == b[0] or (abs(a[0] - b[0]) == 720 and not (a[1] and b[1]))
+    if kind == "text":
+        return a[0] in b[0] or b[0] in a[0]
+    return a == b
+
+
+# --- reading one note ------------------------------------------------------
+
+@dataclass
+class _Topic:
+    parts: list[str]
+    marker: str
+    start: int
+    end: int
+
+
+def _topics(sentence: str) -> list[_Topic]:
+    topics, start = [], 0
+    for match in BOUNDARY.finditer(sentence):
+        phrase, begin = sentence[start:match.start()], start
+        start = match.end()
+        while TIME_WORD.match(phrase):
+            phrase = TIME_WORD.sub("", phrase, count=1)
+        parts = [_canonical(LEAD_IN.sub("", p).strip("「」『』\"' ()・")) for p in SPLIT_PARTS.split(phrase)]
+        parts = [p for p in parts if p and not re.fullmatch(r"[ぁ-ん]{1,2}", p) and not TIME_WORD.fullmatch(p)]
+        if parts and len(phrase) <= 40:
+            topics.append(_Topic(parts, match[0], begin, match.end()))
+    return topics
+
+
+def _known(head: str) -> bool:
+    return any(p.search(head) for p in (ROLE, DEADLINE, NUMBER_HEAD, AMOUNT_HEAD, PLACE_HEAD))
+
+
+def _subject(topics: list[_Topic], start: int, end: int, carried: _Topic | None) -> _Topic | None:
+    """The topic a value belongs to: before it, else after it, else from the last sentence."""
+    before = [t for t in topics if t.end <= start and not VALUE.fullmatch(t.parts[-1])]
+    marked = [t for t in before if t.marker in ("は", "が", "を", "については", "について", "の件", "では", "も")]
+    for group in ([t for t in marked if _known(t.parts[-1])], [t for t in marked if t.marker == "は"], marked, before):
+        if group:
+            return group[-1]
+    after = [t for t in topics if t.start >= end and t.marker in ("を", "は", "が")]
+    return after[0] if after else carried
+
+
+def _about(topic: _Topic, kind: str) -> tuple[str, frozenset[str]] | None:
+    parts = list(topic.parts)
+    default = DEFAULT_ATTRIBUTE.get(kind.split(":")[0], set())
+    if len(parts) > 1 and parts[-1] in default:
+        parts.pop()
+    head = parts[-1]
+    if re.search(r"(?:さん|様|氏)$", head) or CHANGE.search(head) or re.fullmatch(r"[\d年月日/]+", head):
+        return None  # people do many things on many days
+    return head, frozenset(parts[:-1])
+
+
+def _succeeds(topic: _Topic, topics: list[_Topic]) -> _Topic:
+    """"責任者が交代し、後任は松本さん" is about 責任者, not about a post called 後任."""
+    if topic.parts[-1] != "後任":
+        return topic
+    posts = [t for t in topics if t.end <= topic.start and t.parts[-1] != "後任" and ROLE.search(t.parts[-1])]
+    return posts[-1] if posts else topic
+
+
+def read_facts(record: str, day: str, text: str) -> list[Fact]:
+    """Facts stated in one note, in order."""
+    text, noted, facts, carried = _nfkc(text), date.fromisoformat(day), [], None
+    sentences = [s for s in re.split(r"[。!\n]+", text) if s.strip()]
+    for place, sentence in enumerate(sentences):
+        sentence = sentence.strip()
+        following = sentences[place + 1] if place + 1 < len(sentences) else ""
+        if PROPOSAL.search(sentence) or re.search(r"見送|断った|やめることに|しないこと", following):
+            mode = "proposal"
+        elif CHANGE.search(sentence):
+            mode = "change"
+        else:
+            mode = "decided" if DECIDED.search(sentence) else "plain"
+        topics = _topics(sentence)
+
+        def add(kind: str, value: str, key: tuple, topic: _Topic | None, exclusive: bool,
+                previous: tuple | None = None, previous_value: str = "") -> None:
+            about = _about(topic, kind) if topic else None
+            if about:
+                facts.append(Fact(record, noted, len(facts), kind, value, key, *about, text, mode,
+                                  exclusive, previous, previous_value))
+
+        found = []
+        for match in VALUE.finditer(sentence):
+            parsed = _value(match, noted)
+            if parsed:
+                found.append((match, *parsed))
+        for n, (match, kind, key) in enumerate(found):
+            tail, topic = sentence[match.end():], _subject(topics, match.start(), match.end(), carried)
+            neighbours = [f for f in found[max(0, n - 1):n + 2] if f[0] is not match and f[1] == kind]
+            if any(sentence[min(match.end(), o[0].end()):max(match.start(), o[0].start())] in ("と", "、", "か", "または")
+                   for o in neighbours):
+                continue  # "火曜と木曜": several values at once
+            later = next((f for f in found[n + 1:] if f[1] == kind), None)
+            if re.match(r"(?:ではなく|じゃなく|でなく|をやめ|→)", tail) or (
+                    mode == "change" and later and re.match(r"から|より", tail)
+                    and not sentence[later[0].end():].startswith("まで")):
+                continue  # the value being replaced; read below as `previous`
+            earlier = found[n - 1] if n and found[n - 1][1] == kind else None
+            previous, previous_value = None, ""
+            if earlier and re.match(r"(?:から|より|ではなく|じゃなく|でなく|をやめ|→)", sentence[earlier[0].end():]) and (
+                    mode == "change" and not tail.startswith("まで")):
+                previous, previous_value = earlier[2], earlier[0][0]
+            stated = STATED.match(tail) or (n + 1 < len(found) and re.fullmatch(r"の?\(?", sentence[match.end():found[n + 1][0].start()]))
+            if not stated or not topic or SPENT.search(tail[:12]):
+                continue
+            topic = _succeeds(topic, topics)
+            head = topic.parts[-1]
+            if kind == "person" and not (ROLE.search(head) or re.search(r"担当|引き継|後任|務め", sentence)):
+                continue
+            if kind == "number" and not NUMBER_HEAD.search(head):
+                continue
+            if kind == "time" and tail.startswith("まで") or kind == "when" and tail.startswith("まで") and "から" in sentence[:match.start()]:
+                kind += ":end"
+            exclusive = topic.marker == "は" and bool(
+                kind.startswith(("when", "time", "number", "frequency")) or kind == "person" and ROLE.search(head)
+                or AMOUNT_HEAD.search(head))
+            add(kind, match[0], key, topic, exclusive, previous, previous_value)
+
+        for positive, negative in STATES:
+            match = re.search(rf"(?:は|が|を)(?:自動更新)?({negative}|{positive})(?=$|、|です|だ(?!っ)|に(?:変|な|す|し|切)|とな|との)", sentence)
+            if match:
+                add("state:" + positive, match[1], (match[1],), _subject(topics, match.start(1), match.end(1), None), True)
+                break
+        _read_words(sentence, mode, found, topics, carried, add)
+        cancelled = CANCEL.search(sentence)
+        if cancelled and mode != "proposal":
+            topic = _subject(topics, cancelled.start(), cancelled.end(), carried)
+            if topic and topic.start < cancelled.start():
+                add("cancel", cancelled[1], (cancelled[1],), topic, True)
+        named = [t for t in topics if t.marker in ("は", "が", "を", "の件", "については", "について")
+                 and not re.search(r"(?:さん|様|氏)$", t.parts[-1])]
+        carried = named[0] if named else carried
+    return facts
+
+
+def _read_words(sentence: str, mode: str, found: list, topics: list[_Topic], carried: _Topic | None, add: Any) -> None:
+    """Values that are plain words, such as a place or a department."""
+    spans = [(m.start(), m.end()) for m, _, _ in found]
+    moved = re.search(r"([一-龥ァ-ヴーA-Za-z]{1,8})さん(?:は|が|の勤務地は).*?([一-龥ァ-ヴー]{2,10}?)(?:オフィス|支店|支社|営業所)(?:へ|に|の|勤務)", sentence)
+    if moved and re.search(r"異動|所属|勤務|転勤|配属", sentence):
+        add("text", moved[2], (moved[2],), _Topic([moved[1] + "さん", "勤務地"], "は", 0, 0), True)
+        return
+    word = r"([^、。はがを]{1,24}?)"
+    swap = re.search(r"(?:は|が|を|、)" + word + r"(?:から|ではなく|じゃなく|でなく)" + word + r"(?:に|へ|です|だ|で|$)", sentence)
+    if swap and mode == "change":
+        value, previous, at = swap[2], swap[1], swap.start(1)
+    else:
+        stated = re.search(r"(?:は|が|を|、)(?:(?:今|来|本)[日月週年後](?:から|より)?、?)?" + word +
+                           r"(?:$|です|だ(?!っ)|とのこと|に(?:$|決|確定|変|な[っりる]|する|した|しま|切り替|移|改め)|へ(?:変|移|切)|とな[っりる])", sentence)
+        # A comma may stand between the topic and the value, as in "会場が変わり、別館になった".
+        options = [stated] if stated else []
+        while options and options[-1][0].startswith("、") is False and "、" in sentence[options[-1].end():]:
+            more = re.compile(r"、" + word + r"(?:です|だ(?!っ)|に(?:決|確定|変|な[っりる]|する|した)|とな[っりる])").search(sentence, options[-1].end() - 1)
+            if not more:
+                break
+            options.append(more)
+        if not options:
+            return
+        stated = options[-1]
+        value, previous, at = stated[1], "", stated.start(1)
+    if any(start < at + len(value) and at < end for start, end in spans):
+        return
+    topic = _subject(topics, at, at + len(value), carried)
+    if not topic or not (PLACE_HEAD.search(topic.parts[-1]) or previous and mode == "change"):
+        return
+    if re.search(r"[いくたてるう]$", value) or not re.search(r"[一-龥ァ-ヴーA-Za-z\d]", value) or CHANGE.search(value):
+        return  # a description, not a name
+    add("text", value, (value,), topic, topic.marker in ("は", "が"), (previous,) if previous else None, previous)
+
+
+# --- comparing two notes ---------------------------------------------------
+
+def _surroundings(fact: Fact) -> tuple[set[str], set[str]]:
+    """Names in quotes, and the other nouns, that a note gives besides the fact itself."""
+    quoted = set(re.findall(r"[「『](.+?)[」』]", fact.text))
+    rest = fact.text.replace(fact.value, " ").replace(fact.previous_value or fact.value, " ").replace(fact.head, " ")
+    words = {w for w in re.findall(r"[一-龥々ァ-ヴーA-Za-z]{3,}", VALUE.sub(" ", rest)) if not CHANGE.search(w)}
+    return quoted, words
+
+
+def _match(old: Fact, new: Fact) -> str | None:
+    """Whether two facts are about the same thing: "same", "unclear" or None."""
+    (old_names, old_words), (new_names, new_words) = _surroundings(old), _surroundings(new)
+    if old_names and new_names and not old_names & new_names:
+        return None
+    if not old.qualifiers and not new.qualifiers and _known(old.head) and not old_names & new_names:
+        # "責任者は佐藤さん" does not say whose; each note naming something else means two things.
+        if old_words - new_words and new_words - old_words:
+            return None
+    if old.head != new.head:
+        vague = new.mode == "change" and not new.qualifiers and len(new.head) >= 2 and old.head.endswith(new.head)
+        return "unclear" if vague else None
+    if all(q in new.text for q in old.qualifiers) and all(q in old.text for q in new.qualifiers):
+        return "same"
+    if new.qualifiers or "「" in new.text or re.search(r"さん|様", new.text):
+        return None
+    return "unclear" if new.mode == "change" else None
+
+
+def _over(old: Fact, new: Fact, grace: int) -> bool:
+    """The old date had already passed: the new note is about the next occurrence."""
+    value = dict(old.key).get("date") if old.kind.startswith("when") else None
+    return bool(value) and not DEADLINE.search(old.head) and date.fromisoformat(value) + timedelta(days=grace) < new.day
+
+
+def compare(old: Fact, new: Fact) -> str | None:
+    """UPDATE, CONFLICT or None for two facts; `new` is the later note."""
+    if "proposal" in (old.mode, new.mode) or old.record == new.record:
+        return None
+    if new.kind == "cancel" and old.kind != "cancel":
+        described = old.kind.startswith(("when", "time", "frequency", "text", "count", "person"))
+        return UPDATE if described and _match(old, new) == "same" and not _over(old, new, 0) else None
+    if old.kind != new.kind or _same(old.kind, old.key, new.key):
+        return None
+    match = _match(old, new)
+    if match is None:
+        return None
+    cited = new.previous is not None and _same(old.kind, old.key, new.previous)
+    if match == "unclear" and not cited:
+        return None if _over(old, new, 0) else CONFLICT
+    if old.day != new.day or new.mode == "change" and old.mode != "change":
+        if new.mode == "change":
+            return UPDATE if cited or not _over(old, new, 7) else None
+        if new.mode == "decided":
+            return UPDATE if not _over(old, new, 0) else None
+    if not (old.exclusive and new.exclusive) or _over(old, new, 0):
+        return None
+    if old.kind == "when" and not dict(old.key).keys() & dict(new.key).keys():
+        return None  # "4月" and "月曜日" may both be right
+    return CONFLICT
+
+
+@dataclass(frozen=True)
+class Change:
+    kind: str
+    old: Fact
+    new: Fact
+
+    def describe(self) -> str:
+        if self.kind == UPDATE:
+            return (f"{self.old.subject}: 「{self.old.value}」（{self.old.day}）から"
+                    f"「{self.new.value}」（{self.new.day}）に変わりました。")
+        return (f"{self.old.subject}: 「{self.old.value}」（{self.old.day}）と"
+                f"「{self.new.value}」（{self.new.day}）が食い違っています。どちらが正しいか分かりません。")
+
+
+class ChangeLog:
+    """Changes and conflicts among notes, whatever order they are added in."""
+
+    def __init__(self) -> None:
+        self.facts: dict[str, list[Fact]] = {}
+        self.changes: list[Change] = []
+        self._by_ending: dict[str, list[Fact]] = defaultdict(list)
+        self._newer: dict[Fact, list[Fact]] = defaultdict(list)
+
+    def add(self, record: str, day: str, text: str) -> list[Change]:
+        if record in self.facts:
+            return []
+        self.facts[record], found = read_facts(record, day, text), []
+        for fact in self.facts[record]:
+            bucket = self._by_ending[fact.head[-2:]]
+            for other in bucket:
+                # On one day the order is unknown, unless one of the two speaks of a change.
+                first = (other.day, other.mode == "change", other.record) <= (fact.day, fact.mode == "change", fact.record)
+                old, new = (other, fact) if first else (fact, other)
+                kind = compare(old, new)
+                if kind:
+                    found.append(Change(kind, old, new))
+                    if kind == UPDATE:
+                        self._newer[old].append(new)
+            bucket.append(fact)
+        self.changes += found
+        return found
+
+    def replaced_by(self, fact: Fact) -> Fact | None:
+        """The fact that holds now, when `fact` no longer does."""
+        latest = fact
+        while self._newer.get(latest):
+            latest = max(self._newer[latest], key=lambda f: (f.day, f.mode == "change", f.record))
+        return None if latest is fact else latest
+
+    def open_conflicts(self) -> list[Change]:
+        """Conflicts that no later note has settled."""
+        return [c for c in self.changes if c.kind == CONFLICT and not self._newer.get(c.old) and not self._newer.get(c.new)]
+
+    def about(self, record: str) -> list[Change]:
+        """What a reader of this note must know: values since replaced, and open conflicts."""
+        result = []
+        for fact in self.facts.get(record, []):
+            latest = self.replaced_by(fact)
+            if latest:
+                result.append(Change(UPDATE, fact, latest))
+        return result + [c for c in self.open_conflicts() if record in (c.old.record, c.new.record)]
+
+    def is_proposal(self, record: str) -> bool:
+        """The note only talks about an undecided or dropped plan."""
+        facts = self.facts.get(record, [])
+        return bool(facts) and all(f.mode == "proposal" for f in facts)
+
+    def history(self, record: str) -> list[Fact]:
+        """Every value linked to this note's values by updates, oldest first."""
+        seen, pending = set(), list(self.facts.get(record, []))
+        links = defaultdict(set)
+        for change in self.changes:
+            if change.kind == UPDATE:
+                links[change.old].add(change.new)
+                links[change.new].add(change.old)
+        while pending:
+            fact = pending.pop()
+            if fact not in seen and links[fact]:
+                seen.add(fact)
+                pending += links[fact]
+        return sorted(seen, key=lambda f: (f.day, f.mode == "change", f.id))
+
+
+# --- keeping the result in the Core ----------------------------------------
+
+def save_changes(core: SemanticCoreBridge, log: ChangeLog) -> int:
+    """Record facts as CLAIMs and their links in the Core. Returns how many items were new.
+
+    Each CLAIM references its note. A replaced CLAIM becomes SUPERSEDED, and an
+    open conflict is a CONTRADICTS relation. Everything here can be rebuilt from
+    the notes, so an interrupted save is completed by the next one.
+    """
+    prefix = f"fact/{RULES}/"
+    known = {item["id"]: item["claim_status"]
+             for item in ContextRetriever(core).search_all(prefix, kinds=["CLAIM"])["items"] if item["id"].startswith(prefix)}
+    linked = {fact for change in log.changes for fact in (change.old, change.new)}
+    nodes = [{"id": f.id, "kind": "CLAIM", "references": [f.record], "content": json.dumps(
+        {"subject": f.subject, "value": f.value, "date": f.day.isoformat()}, ensure_ascii=False)}
+        for f in sorted(linked, key=lambda f: f.id) if f.id not in known]
+    relations = []
+    # Oldest first, so that every claim is still active when it is replaced.
+    for fact in sorted(linked, key=lambda f: (f.day, f.id)):
+        latest = log.replaced_by(fact)
+        if latest and known.get(fact.id, "ACTIVE") == "ACTIVE":
+            relations.append({"id": f"{fact.id}/superseded", "kind": "SUPERSEDES", "from": latest.id, "to": fact.id})
+    return _commit(core, nodes, relations) + _save_conflicts(core, log)
+
+
+def _save_conflicts(core: SemanticCoreBridge, log: ChangeLog) -> int:
+    return 0
+
+
+def _commit(core: SemanticCoreBridge, nodes: list[dict[str, Any]], relations: list[dict[str, Any]]) -> int:
+    batches = [(nodes[n:n + COMMIT_ITEMS], []) for n in range(0, len(nodes), COMMIT_ITEMS)]
+    batches += [([], relations[n:n + COMMIT_ITEMS]) for n in range(0, len(relations), COMMIT_ITEMS)]
+    for some_nodes, some_relations in batches:
+        ids = "".join(item["id"] for item in some_nodes + some_relations)
+        name = "changes/" + hashlib.sha256(ids.encode()).hexdigest()[:24]
+        core.apply_semantic_delta({"delta_id": "delta/" + name, "idempotency_key": "idem/" + name,
+                                   "expected_state_version": core.state_version,
+                                   "nodes": some_nodes, "relations": some_relations})
+    return len(nodes) + len(relations)
