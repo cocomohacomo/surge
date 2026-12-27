@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "SURGE contributors" }]
-dependencies = ["jsonschema>=4.20,<5"]
+dependencies = ["jsonschema>=4.20,<5", "rfc3339-validator>=0.1.4,<0.2"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
@@ -33,4 +33,5 @@ include-package-data = true
   "schemas/surge-v0.9-proposal.schema.json",
   "schemas/surge-v0.9-compact-model.schema.json",
   "schemas/projection-batch-v0.1.schema.json",
+  "schemas/surge-v1.1-projection.schema.json",
 ]

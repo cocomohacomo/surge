@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate v0.9 schemas and v1.0 Chaos Cluster contracts."""
 import hashlib
+import math
 import json
 import pathlib
 import subprocess
@@ -21,6 +22,58 @@ def main():
         schema = load(path)
         Draft202012Validator.check_schema(schema)
         Draft202012Validator(schema, format_checker=FormatChecker())
+
+    minimal_schema = load(ROOT / "schemas/surge-minimal-projection-v0.1.schema.json")
+    Draft202012Validator.check_schema(minimal_schema)
+    minimal_validator = Draft202012Validator(minimal_schema)
+    minimal_suite = load(ROOT / "tests/conformance/SURGE_MINIMAL_PROJECTION_v0.1.json")
+    if minimal_suite.get("contract") != "surge-minimal-projection-v0.1":
+        raise AssertionError("minimal projection contract identifier mismatch")
+    minimal_cases = minimal_suite.get("cases", [])
+    if {case.get("case_id") for case in minimal_cases} != {
+        "existing-nearest-cluster", "no-candidate"
+    }:
+        raise AssertionError("minimal projection fixture case inventory mismatch")
+    for case in minimal_cases:
+        errors = list(minimal_validator.iter_errors(case.get("projection", {})))
+        if errors:
+            raise AssertionError(
+                f"invalid minimal projection fixture {case.get('case_id')}: {errors}"
+            )
+    if any(not math.isfinite(case["projection"]["distance"]) for case in minimal_cases):
+        raise AssertionError("minimal projection distance must be finite")
+    print("Minimal Information Projection v0.1 schema and 2 fixtures: valid")
+
+    v11_schema = load(ROOT / "schemas/surge-v1.1-projection.schema.json")
+    Draft202012Validator.check_schema(v11_schema)
+    v11_validator = Draft202012Validator(v11_schema, format_checker=FormatChecker())
+    v11_suite = load(ROOT / "tests/conformance/SURGE_v1.1_MINIMAL_PROJECTION.json")
+    if v11_suite.get("schema_version") != "1.1.0":
+        raise AssertionError("SURGE v1.1 fixture version mismatch")
+    v11_cases = v11_suite.get("cases", [])
+    if {case.get("id") for case in v11_cases} != {"P01_EXISTING_TARGET", "P02_NO_CANDIDATE"}:
+        raise AssertionError("SURGE v1.1 fixture inventory mismatch")
+    for case in v11_cases:
+        projection = {k: v for k, v in case.items() if k != "id"}
+        projection["schema_version"] = v11_suite["schema_version"]
+        errors = list(v11_validator.iter_errors(projection))
+        if errors:
+            raise AssertionError(f"invalid SURGE v1.1 projection {case.get('id')}: {errors}")
+        if projection["distance"] is not None and not math.isfinite(projection["distance"]):
+            raise AssertionError(f"non-finite SURGE v1.1 distance: {case.get('id')}")
+    invalid_v11 = dict({k: v for k, v in v11_cases[0].items() if k != "id"})
+    invalid_v11["distance"] = float("nan")
+    try:
+        json.dumps(invalid_v11, allow_nan=False)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("SURGE v1.1 non-finite distance was JSON-serialized")
+    invalid_v11 = dict({k: v for k, v in v11_cases[1].items() if k != "id"})
+    invalid_v11["distance"] = 0
+    if not list(v11_validator.iter_errors(invalid_v11)):
+        raise AssertionError("SURGE v1.1 accepted distance without a target")
+    print("SURGE v1.1 minimal projection schema and 2 positive/negative fixtures: valid")
 
     projection_schema = load(ROOT / "schemas/projection-batch-v0.1.schema.json")
     Draft202012Validator.check_schema(projection_schema)

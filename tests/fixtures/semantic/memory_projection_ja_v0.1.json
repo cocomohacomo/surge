@@ -1,0 +1,837 @@
+{
+ "corpus_id": "surge-memory-projection-ja-v0.1",
+ "status": "SYNTHETIC_NOT_INDEPENDENT",
+ "description": "Author-written Japanese long-term memory cases. Labels are not independently adjudicated.",
+ "clusters": [
+  {
+   "id": "office",
+   "name": "本社移転",
+   "description": "新しいオフィスへの引っ越しの計画と手配",
+   "members": [
+    "移転先は品川のビルに決まった。",
+    "引っ越し業者の相見積もりを取る。"
+   ]
+  },
+  {
+   "id": "contract",
+   "name": "青葉商事との契約",
+   "description": "青葉商事向けの見積もりと契約条件の交渉",
+   "members": [
+    "青葉商事から値引きの相談があった。",
+    "契約期間は1年で提案した。"
+   ]
+  },
+  {
+   "id": "hiring",
+   "name": "採用活動",
+   "description": "エンジニア採用の選考と候補者対応",
+   "members": [
+    "二次面接の候補者は3名。",
+    "求人票の文面を更新した。"
+   ]
+  },
+  {
+   "id": "study",
+   "name": "社内勉強会",
+   "description": "社内で開く技術勉強会の企画と運営",
+   "members": [
+    "次回の勉強会はデータベースがテーマ。",
+    "勉強会は毎月第2木曜日に開く。"
+   ]
+  },
+  {
+   "id": "expense",
+   "name": "経費精算",
+   "description": "経費の申請方法、締め日、領収書の扱い",
+   "members": [
+    "経費精算の締め日は毎月25日。",
+    "領収書は電子データで提出する。"
+   ]
+  },
+  {
+   "id": "incident",
+   "name": "在庫システム障害",
+   "description": "在庫管理システムの不具合の調査と復旧",
+   "members": [
+    "在庫数がマイナスで表示される不具合が出た。",
+    "夜間バッチが途中で止まっていた。"
+   ]
+  },
+  {
+   "id": "health",
+   "name": "健康管理",
+   "description": "自分の体調、通院、健康診断",
+   "members": [
+    "健康診断で血圧が高めと言われた。",
+    "腰痛のため整骨院に通っている。"
+   ]
+  },
+  {
+   "id": "trip",
+   "name": "大阪出張",
+   "description": "大阪出張の日程、宿泊、訪問先",
+   "members": [
+    "大阪出張は来月10日から2泊3日。",
+    "新大阪駅の近くに宿を取った。"
+   ]
+  },
+  {
+   "id": "launch",
+   "name": "新製品の発表",
+   "description": "新製品の発表会、広告、報道対応",
+   "members": [
+    "発表会は4月に開く予定。",
+    "プレスリリースの初稿ができた。"
+   ]
+  },
+  {
+   "id": "family",
+   "name": "家族と学校",
+   "description": "子どもの学校行事と家族の予定",
+   "members": [
+    "娘の運動会は土曜日。",
+    "保護者会の案内が届いた。"
+   ]
+  },
+  {
+   "id": "english",
+   "name": "英語学習",
+   "description": "英語の勉強の進み具合と教材",
+   "members": [
+    "毎朝20分、英単語を覚えている。",
+    "TOEICで750点を目指す。"
+   ]
+  },
+  {
+   "id": "team",
+   "name": "部下の育成",
+   "description": "部下との面談、評価、成長の支援",
+   "members": [
+    "田中さんとの面談は隔週で行う。",
+    "田中さんに小さな案件の主担当を任せた。"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "office-1",
+   "information": "移転先のオフィスの内装業者が決まった。",
+   "expected_target": "office",
+   "kind": "direct"
+  },
+  {
+   "id": "office-2",
+   "information": "引っ越しの日は6月の最終週にする。",
+   "expected_target": "office",
+   "kind": "direct"
+  },
+  {
+   "id": "office-3",
+   "information": "品川のビルの賃貸契約書を確認した。",
+   "expected_target": "office",
+   "kind": "direct"
+  },
+  {
+   "id": "office-4",
+   "information": "新しいフロアの座席表を作り始めた。",
+   "expected_target": "office",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "office-5",
+   "information": "古い机と棚は処分する方向になった。",
+   "expected_target": "office",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "office-6",
+   "information": "電話回線とネットワークの切り替えは週末に行う。",
+   "expected_target": "office",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "office-7",
+   "information": "移転費用の見積もりが予算を超えた。",
+   "expected_target": "office",
+   "kind": "confusable"
+  },
+  {
+   "id": "office-8",
+   "information": "総務から、新しい執務室の入館証は当日配ると連絡があった。",
+   "expected_target": "office",
+   "kind": "confusable"
+  },
+  {
+   "id": "contract-1",
+   "information": "青葉商事に見積もりを再提出した。",
+   "expected_target": "contract",
+   "kind": "direct"
+  },
+  {
+   "id": "contract-2",
+   "information": "青葉商事との契約は自動更新なしにする。",
+   "expected_target": "contract",
+   "kind": "direct"
+  },
+  {
+   "id": "contract-3",
+   "information": "青葉商事の担当者が値引きに納得した。",
+   "expected_target": "contract",
+   "kind": "direct"
+  },
+  {
+   "id": "contract-4",
+   "information": "先方の法務から、損害賠償の上限を見直したいと言われた。",
+   "expected_target": "contract",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "contract-5",
+   "information": "単価を5%下げる代わりに、発注量を増やしてもらう案を出した。",
+   "expected_target": "contract",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "contract-6",
+   "information": "先方は支払いを翌々月末にしたいそうだ。",
+   "expected_target": "contract",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "contract-7",
+   "information": "青葉商事の担当者が、こちらの発表会にも来たいと言っていた。",
+   "expected_target": "contract",
+   "kind": "confusable"
+  },
+  {
+   "id": "contract-8",
+   "information": "先方の部長が交代し、条件の話は振り出しに戻った。",
+   "expected_target": "contract",
+   "kind": "confusable"
+  },
+  {
+   "id": "hiring-1",
+   "information": "エンジニアの候補者から内定承諾の返事が来た。",
+   "expected_target": "hiring",
+   "kind": "direct"
+  },
+  {
+   "id": "hiring-2",
+   "information": "一次面接の質問項目を見直した。",
+   "expected_target": "hiring",
+   "kind": "direct"
+  },
+  {
+   "id": "hiring-3",
+   "information": "求人票に在宅勤務の条件を書き足した。",
+   "expected_target": "hiring",
+   "kind": "direct"
+  },
+  {
+   "id": "hiring-4",
+   "information": "応募してきた人の職務経歴書を読んだ。",
+   "expected_target": "hiring",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "hiring-5",
+   "information": "最終選考に残った人は、入社時期を7月にしたいそうだ。",
+   "expected_target": "hiring",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "hiring-6",
+   "information": "人材紹介会社への手数料は年収の35%だった。",
+   "expected_target": "hiring",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "hiring-7",
+   "information": "候補者に渡す会社紹介の資料を英語でも用意する。",
+   "expected_target": "hiring",
+   "kind": "confusable"
+  },
+  {
+   "id": "hiring-8",
+   "information": "来週の面接は、大阪在住の人なのでオンラインにする。",
+   "expected_target": "hiring",
+   "kind": "confusable"
+  },
+  {
+   "id": "study-1",
+   "information": "勉強会の発表者を2人募集する。",
+   "expected_target": "study",
+   "kind": "direct"
+  },
+  {
+   "id": "study-2",
+   "information": "次の勉強会は会議室Bを使う。",
+   "expected_target": "study",
+   "kind": "direct"
+  },
+  {
+   "id": "study-3",
+   "information": "勉強会の録画を共有フォルダに置いた。",
+   "expected_target": "study",
+   "kind": "direct"
+  },
+  {
+   "id": "study-4",
+   "information": "来月の登壇テーマはテスト自動化に決めた。",
+   "expected_target": "study",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "study-5",
+   "information": "参加者アンケートでは、ハンズオン形式が好評だった。",
+   "expected_target": "study",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "study-6",
+   "information": "発表資料は前日までに集めることにした。",
+   "expected_target": "study",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "study-7",
+   "information": "有志の集まりで、在庫システムの設計を題材に話してもらう。",
+   "expected_target": "study",
+   "kind": "confusable"
+  },
+  {
+   "id": "study-8",
+   "information": "新人にも5分だけ話す枠を用意して、発表に慣れてもらう。",
+   "expected_target": "study",
+   "kind": "confusable"
+  },
+  {
+   "id": "expense-1",
+   "information": "経費の申請は25日までに出す。",
+   "expected_target": "expense",
+   "kind": "direct"
+  },
+  {
+   "id": "expense-2",
+   "information": "領収書をなくしたときは理由書が必要になる。",
+   "expected_target": "expense",
+   "kind": "direct"
+  },
+  {
+   "id": "expense-3",
+   "information": "経費精算の承認者が課長に変わった。",
+   "expected_target": "expense",
+   "kind": "direct"
+  },
+  {
+   "id": "expense-4",
+   "information": "タクシー代は、終電後だけ認められる。",
+   "expected_target": "expense",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "expense-5",
+   "information": "立て替えたお金は翌月の給料と一緒に振り込まれる。",
+   "expected_target": "expense",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "expense-6",
+   "information": "1万円を超える備品は、事前に許可を取る。",
+   "expected_target": "expense",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "expense-7",
+   "information": "出張の宿泊費は1泊1万2千円まで請求できる。",
+   "expected_target": "expense",
+   "kind": "confusable"
+  },
+  {
+   "id": "expense-8",
+   "information": "書籍代は、勉強会用なら会社に請求できると経理が言っていた。",
+   "expected_target": "expense",
+   "kind": "confusable"
+  },
+  {
+   "id": "incident-1",
+   "information": "在庫システムの不具合は修正版を入れて直った。",
+   "expected_target": "incident",
+   "kind": "direct"
+  },
+  {
+   "id": "incident-2",
+   "information": "夜間バッチの再実行に3時間かかった。",
+   "expected_target": "incident",
+   "kind": "direct"
+  },
+  {
+   "id": "incident-3",
+   "information": "在庫数のずれは倉庫側の二重登録が原因だった。",
+   "expected_target": "incident",
+   "kind": "direct"
+  },
+  {
+   "id": "incident-4",
+   "information": "ログを見ると、午前2時にメモリ不足で落ちていた。",
+   "expected_target": "incident",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "incident-5",
+   "information": "再発防止のため、処理が止まったら通知が来るようにした。",
+   "expected_target": "incident",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "incident-6",
+   "information": "暫定対応として、数字は手作業で直している。",
+   "expected_target": "incident",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "incident-7",
+   "information": "青葉商事の注文データを取り込むと、処理が止まることが分かった。",
+   "expected_target": "incident",
+   "kind": "confusable"
+  },
+  {
+   "id": "incident-8",
+   "information": "復旧作業で徹夜したメンバーに代休を取ってもらう。",
+   "expected_target": "incident",
+   "kind": "confusable"
+  },
+  {
+   "id": "health-1",
+   "information": "健康診断の再検査を予約した。",
+   "expected_target": "health",
+   "kind": "direct"
+  },
+  {
+   "id": "health-2",
+   "information": "腰痛が少し良くなってきた。",
+   "expected_target": "health",
+   "kind": "direct"
+  },
+  {
+   "id": "health-3",
+   "information": "血圧を毎朝測ることにした。",
+   "expected_target": "health",
+   "kind": "direct"
+  },
+  {
+   "id": "health-4",
+   "information": "最近眠りが浅く、夜中に目が覚める。",
+   "expected_target": "health",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "health-5",
+   "information": "歯の詰め物が取れたので、歯科に行く。",
+   "expected_target": "health",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "health-6",
+   "information": "医者から、塩分を控えるように言われた。",
+   "expected_target": "health",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "health-7",
+   "information": "会社の補助で受けられる人間ドックに申し込んだ。",
+   "expected_target": "health",
+   "kind": "confusable"
+  },
+  {
+   "id": "health-8",
+   "information": "机に向かう時間が長く、肩こりがひどい。",
+   "expected_target": "health",
+   "kind": "confusable"
+  },
+  {
+   "id": "trip-1",
+   "information": "大阪出張の新幹線を予約した。",
+   "expected_target": "trip",
+   "kind": "direct"
+  },
+  {
+   "id": "trip-2",
+   "information": "大阪で訪問する会社は3社になった。",
+   "expected_target": "trip",
+   "kind": "direct"
+  },
+  {
+   "id": "trip-3",
+   "information": "大阪の宿は朝食付きに変更した。",
+   "expected_target": "trip",
+   "kind": "direct"
+  },
+  {
+   "id": "trip-4",
+   "information": "初日の夜は、関西支社の人たちと食事をする。",
+   "expected_target": "trip",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "trip-5",
+   "information": "のぞみの切符は、行きだけ指定席が取れた。",
+   "expected_target": "trip",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "trip-6",
+   "information": "滞在中に、堺の工場も見学させてもらう。",
+   "expected_target": "trip",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "trip-7",
+   "information": "関西の訪問先に持っていく新製品のサンプルを準備する。",
+   "expected_target": "trip",
+   "kind": "confusable"
+  },
+  {
+   "id": "trip-8",
+   "information": "帰りの便を1本遅らせて、支社で打ち合わせをする。",
+   "expected_target": "trip",
+   "kind": "confusable"
+  },
+  {
+   "id": "launch-1",
+   "information": "新製品の発表会の会場を予約した。",
+   "expected_target": "launch",
+   "kind": "direct"
+  },
+  {
+   "id": "launch-2",
+   "information": "プレスリリースに価格を入れるか検討している。",
+   "expected_target": "launch",
+   "kind": "direct"
+  },
+  {
+   "id": "launch-3",
+   "information": "新製品の広告は動画を中心にする。",
+   "expected_target": "launch",
+   "kind": "direct"
+  },
+  {
+   "id": "launch-4",
+   "information": "記者からの質問に備えて、想定問答を作る。",
+   "expected_target": "launch",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "launch-5",
+   "information": "キャッチコピーは3案まで絞った。",
+   "expected_target": "launch",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "launch-6",
+   "information": "SNSでの告知は、公開日の1週間前から始める。",
+   "expected_target": "launch",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "launch-7",
+   "information": "社長の挨拶は英語の字幕を付けて配信する。",
+   "expected_target": "launch",
+   "kind": "confusable"
+  },
+  {
+   "id": "launch-8",
+   "information": "展示用の試作機が1台壊れたので、当日までに直す。",
+   "expected_target": "launch",
+   "kind": "confusable"
+  },
+  {
+   "id": "family-1",
+   "information": "子どもの授業参観は来週の水曜日。",
+   "expected_target": "family",
+   "kind": "direct"
+  },
+  {
+   "id": "family-2",
+   "information": "保護者会で役員に選ばれた。",
+   "expected_target": "family",
+   "kind": "direct"
+  },
+  {
+   "id": "family-3",
+   "information": "娘の運動会のお弁当を考える。",
+   "expected_target": "family",
+   "kind": "direct"
+  },
+  {
+   "id": "family-4",
+   "information": "息子が熱を出したので、早めに迎えに行った。",
+   "expected_target": "family",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "family-5",
+   "information": "夏休みは妻の実家に帰省する。",
+   "expected_target": "family",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "family-6",
+   "information": "給食費の引き落とし口座を変更した。",
+   "expected_target": "family",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "family-7",
+   "information": "息子が英会話教室に通いたいと言っている。",
+   "expected_target": "family",
+   "kind": "confusable"
+  },
+  {
+   "id": "family-8",
+   "information": "娘の修学旅行は大阪で、集合は朝6時だ。",
+   "expected_target": "family",
+   "kind": "confusable"
+  },
+  {
+   "id": "english-1",
+   "information": "英語のリスニング教材を新しく買った。",
+   "expected_target": "english",
+   "kind": "direct"
+  },
+  {
+   "id": "english-2",
+   "information": "TOEICの申し込みは今週まで。",
+   "expected_target": "english",
+   "kind": "direct"
+  },
+  {
+   "id": "english-3",
+   "information": "英単語を今週は100個覚えた。",
+   "expected_target": "english",
+   "kind": "direct"
+  },
+  {
+   "id": "english-4",
+   "information": "オンラインで外国人講師と話すレッスンを週2回にした。",
+   "expected_target": "english",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "english-5",
+   "information": "洋書を辞書なしで1章読めた。",
+   "expected_target": "english",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "english-6",
+   "information": "発音を録音して聞き直すと、LとRが区別できていない。",
+   "expected_target": "english",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "english-7",
+   "information": "通勤の電車で、海外のニュース番組を字幕なしで聞いている。",
+   "expected_target": "english",
+   "kind": "confusable"
+  },
+  {
+   "id": "english-8",
+   "information": "仕事のメールを英文で書く練習を、参考書で続けている。",
+   "expected_target": "english",
+   "kind": "confusable"
+  },
+  {
+   "id": "team-1",
+   "information": "田中さんとの面談で、今期の目標を決めた。",
+   "expected_target": "team",
+   "kind": "direct"
+  },
+  {
+   "id": "team-2",
+   "information": "部下の評価シートを今週中に書く。",
+   "expected_target": "team",
+   "kind": "direct"
+  },
+  {
+   "id": "team-3",
+   "information": "田中さんが担当した案件が無事に終わった。",
+   "expected_target": "team",
+   "kind": "direct"
+  },
+  {
+   "id": "team-4",
+   "information": "彼は人前で話すのが苦手なので、小さな場から慣れてもらう。",
+   "expected_target": "team",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "team-5",
+   "information": "仕事を抱え込みがちなので、早めに相談するよう伝えた。",
+   "expected_target": "team",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "team-6",
+   "information": "次の半年で、設計も一人でできるようになってほしい。",
+   "expected_target": "team",
+   "kind": "paraphrase"
+  },
+  {
+   "id": "team-7",
+   "information": "佐藤さんは採用の仕事に興味があるそうなので、挑戦させたい。",
+   "expected_target": "team",
+   "kind": "confusable"
+  },
+  {
+   "id": "team-8",
+   "information": "田中さんが英語の資料を読むのに苦労しているので、手助けする。",
+   "expected_target": "team",
+   "kind": "confusable"
+  },
+  {
+   "id": "unrelated-1",
+   "information": "庭のトマトに小さな実がついた。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-2",
+   "information": "昨日の夜、流れ星を見た。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-3",
+   "information": "商店街に新しいパン屋ができた。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-4",
+   "information": "この映画は結末が予想外だった。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-5",
+   "information": "将棋の名人戦は千日手になった。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-6",
+   "information": "カレーは一晩寝かせるとおいしい。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-7",
+   "information": "図書館で借りた推理小説を読み終えた。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-8",
+   "information": "川沿いの桜が満開になった。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-9",
+   "information": "車のタイヤを冬用に替えた。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-10",
+   "information": "近所の猫が子猫を3匹産んだ。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-11",
+   "information": "ギターの弦を張り替えた。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "unrelated-12",
+   "information": "台風で沖縄行きのフェリーが欠航した。",
+   "expected_target": null,
+   "kind": "unrelated"
+  },
+  {
+   "id": "near_miss-1",
+   "information": "北川工業への見積もりは来週出す。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-2",
+   "information": "自宅の引っ越しを考えて、賃貸物件を見ている。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-3",
+   "information": "給与明細の見方が変わった。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-4",
+   "information": "会計システムの入れ替えを来年検討する。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-5",
+   "information": "福岡支店の売上が先月より伸びた。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-6",
+   "information": "旧製品の販売を9月で終える。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-7",
+   "information": "社員食堂のメニューが新しくなった。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-8",
+   "information": "フランス語の挨拶を少し覚えた。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-9",
+   "information": "名刺の在庫が少なくなったので注文する。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-10",
+   "information": "会社の忘年会の店を探している。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-11",
+   "information": "隣の部署の部長が定年退職する。",
+   "expected_target": null,
+   "kind": "near_miss"
+  },
+  {
+   "id": "near_miss-12",
+   "information": "パソコンのパスワードを変更した。",
+   "expected_target": null,
+   "kind": "near_miss"
+  }
+ ]
+}
