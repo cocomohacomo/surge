@@ -1,0 +1,83 @@
+name: SURGE thought loop benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "surge_adapter/thought_*.py"
+      - "tools/benchmark_thought_loop.py"
+      - "tools/thought_loop_corpus.py"
+      - ".github/workflows/thought-loop-benchmark.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thought-loop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LLAMA_COMMIT: fd4b137e38c9fdb24b3f4fe3bc9e5fcc3c8f0002
+  SPLIT: dev
+  SEEDS: "0"
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [lfm3-1.7b, qwen3.5-2b]
+        method: [tail, search, loop_plain, loop_surge, full]
+        include:
+          - {model: gpt-oss-20b, method: full}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build SURGE Core and pinned llama.cpp server
+        run: |
+          python -m pip install -r requirements-dev.txt "huggingface_hub>=1,<2"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target surge_core --parallel 4
+          git init "$RUNNER_TEMP/llama.cpp"
+          git -C "$RUNNER_TEMP/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C "$RUNNER_TEMP/llama.cpp" fetch --depth 1 origin "$LLAMA_COMMIT"
+          git -C "$RUNNER_TEMP/llama.cpp" checkout --detach FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/llama.cpp/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON
+          cmake --build "$RUNNER_TEMP/llama.cpp/build" --target llama-server --parallel 4
+      - name: Measure
+        env:
+          LLAMA_SERVER: ${{ runner.temp }}/llama.cpp/build/bin/llama-server
+          SURGE_MODEL_THREADS: "4"
+        run: |
+          lscpu | grep "Model name"
+          python tools/benchmark_thought_loop.py run "${{ matrix.model }}" "${{ matrix.method }}" \
+            "${{ matrix.model }}-${{ matrix.method }}.json" --split "$SPLIT" --seeds $SEEDS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: thought-loop-${{ matrix.model }}-${{ matrix.method }}
+          path: ${{ matrix.model }}-${{ matrix.method }}.json
+          if-no-files-found: error
+
+  summarize:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: thought-loop-*
+          path: results
+          merge-multiple: true
+      - name: Compare methods
+        run: |
+          python3 -m pip install -r requirements-dev.txt
+          python3 tools/benchmark_thought_loop.py summarize summary.json results/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: thought-loop-summary
+          path: summary.json
