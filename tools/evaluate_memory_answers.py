@@ -15,7 +15,9 @@ import tempfile
 import time
 import unicodedata
 import urllib.request
+from collections import Counter
 from contextlib import contextmanager
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import median
 
@@ -84,6 +86,13 @@ def server(repo, filename, port, *options):
         process.wait(timeout=30)
 
 
+def outcome(case, reply):
+    """A confident wrong answer is worse than saying nothing was found."""
+    if is_correct(case, reply):
+        return "correct"
+    return "wrong_answer" if reply["found"] else "missed"
+
+
 def share(hits):
     return {"correct": sum(hits), "cases": len(hits), "ci95": wilson(sum(hits), len(hits))}
 
@@ -106,7 +115,9 @@ def run(output, model, splits):
                    "-b", "2048") as (embed_url, embed_pid, revision):
         store = Path(folder) / "memory.journal"
         with SemanticCoreBridge(store) as core:
-            LongTermMemory(core).add_records([{"date": "2026-01-01", "text": t} for t in notes.values()])
+            LongTermMemory(core).add_records([  # spread over the year, unrelated to the order of the notes
+                {"date": (date(2026, 1, 1) + timedelta(days=n * 37 % 331)).isoformat(), "text": text}
+                for n, text in enumerate(notes.values())])
         for name, index in (("bigram", BigramIndex()), ("embedding", EmbeddingIndex(ServerEmbedder(embed_url)))):
             with SemanticCoreBridge(store) as core:  # reopened, as after a restart
                 memory = LongTermMemory(core, index)
@@ -132,20 +143,21 @@ def run(output, model, splits):
         answer("準備", [{"date": "2026-01-01", "text": "準備"}], chat_url)
         for split in splits:
             asked = [c for c in cases if c["split"] == split]
-            correct, seconds = [], []
+            correct, seconds, outcomes = [], [], Counter()
             for case in asked:
                 started = time.perf_counter()
                 reply = answer(case["question"], found[case["id"]], chat_url)
                 seconds.append(time.perf_counter() - started)
                 correct.append(is_correct(case, reply))
+                outcomes[outcome(case, reply)] += 1
                 report["rows"].append({"id": case["id"], "correct": correct[-1], "found": reply["found"],
                                        "answer": reply["answer"], "notes": tops[case["id"]]})
-            report["answers"][split] = {**share(correct), "by_kind": by_kind(asked, correct),
+            report["answers"][split] = {**share(correct), "by_kind": by_kind(asked, correct), "outcomes": dict(outcomes),
                                         "median_seconds": round(median(seconds), 2),
                                         "peak_rss_mib": peak_rss_mib(chat_pid)}
         report["reported"] = []
         for question, texts, accept in REPORTED:
-            reply = answer(question, [{"date": "2026-01-01", "text": t} for t in texts], chat_url)
+            reply = answer(question, [{"date": f"2026-04-0{n}", "text": t} for n, t in enumerate(texts, 1)], chat_url)
             report["reported"].append({"question": question, "notes": len(texts), "answer": reply["answer"],
                                        "correct": is_correct({"kind": "wording", "accept": accept}, reply)})
     rows = report.pop("rows")

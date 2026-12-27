@@ -35,7 +35,7 @@ EMBED_BATCH = 32
 # answers. Deciding "found" first made a 2B model reject notes that had the answer.
 ANSWER_SYSTEM = (
     "あなたは利用者のメモをもとに質問に答える係です。渡されたメモだけを根拠にします。"
-    "[ ] の中はメモを書いた日です。内容が食い違うときは、日付の新しいメモを選びます。"
+    "番号が大きいほど新しいメモです。内容が食い違うときは、番号の大きいメモを選びます。"
     "最初に asked に、質問が何を聞いているかを短く書きます（例: 会議の開始時刻、担当者の名前）。"
     "次に note に、質問の答えが書かれているメモの番号を入れます。"
     "言葉が違っても、「車の修理代」と「自動車の整備費」のように意味が同じなら答えとみなします。"
@@ -264,9 +264,18 @@ class LongTermMemory:
         return [{"id": key, **self.records[key]} for key in self._index.rank(query)[:limit]]
 
 
-def _answer_prompt(question: str, notes: list[dict[str, str]]) -> str:
-    lines = [f"{number}. [{note['date']}] {note['text']}" for number, note in enumerate(notes, 1)]
+def _answer_prompt(question: str, texts: Any) -> str:
+    # Dates are left out: small models answer "when" with the day a note was written.
+    lines = [f"{number}. {text}" for number, text in enumerate(texts, 1)]
     return "メモ:\n" + "\n".join(lines) + f"\n\n質問: {question}"
+
+
+def _numbers_are_in(answer_text: str, note_text: str) -> bool:
+    """False if the answer has a number that the note does not."""
+    said, note = (unicodedata.normalize("NFKC", t).replace(",", "") for t in (answer_text, note_text))
+    if re.search("[一二三四五六七八九十百千]", note):  # may be the same number written in kanji
+        return True
+    return set(re.findall(r"\d+", said)) <= set(re.findall(r"\d+", note))
 
 
 def answer(question: str, notes: list[dict[str, str]],
@@ -278,12 +287,12 @@ def answer(question: str, notes: list[dict[str, str]],
     missing = {"found": False, "answer": "", "source": None}
     if not notes:
         return missing
+    notes = sorted(notes, key=lambda note: note["date"])
     messages = [{"role": "system", "content": ANSWER_SYSTEM}]
     for texts, asked, reply in ANSWER_EXAMPLES:
-        example = [{"date": "2025-04-01", "text": text} for text in texts]
-        messages += [{"role": "user", "content": _answer_prompt(asked, example)},
+        messages += [{"role": "user", "content": _answer_prompt(asked, texts)},
                      {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)}]
-    messages.append({"role": "user", "content": _answer_prompt(question, notes)})
+    messages.append({"role": "user", "content": _answer_prompt(question, [n["text"] for n in notes])})
     properties = {"asked": {"type": "string", "maxLength": 30},
                   "note": {"enum": list(range(len(notes) + 1))},
                   "answer": {"type": "string", "maxLength": 200}}
@@ -301,4 +310,7 @@ def answer(question: str, notes: list[dict[str, str]],
     text = value["answer"].strip()
     if not value["note"] or not text:
         return missing
-    return {"found": True, "answer": text, "source": notes[value["note"] - 1]}
+    source = notes[value["note"] - 1]
+    if not _numbers_are_in(text, source["text"]):
+        return missing
+    return {"found": True, "answer": text, "source": source}
