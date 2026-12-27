@@ -35,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--chat-url", help="use this chat server instead of the built-in one")
     commands.add_parser("setup", help="download the local models (about 1.3 GB, once)")
     commands.add_parser("doctor", help="show what is installed and what is missing")
+    commands.add_parser("start", help="load the local models now, so the first question is quick")
     commands.add_parser("stop", help="stop the local models and free their memory")
     bench = commands.add_parser("bench", help="measure speed and memory use on this PC")
     bench.add_argument("--output", type=Path, default=Path("surge-bench.json"))
@@ -65,6 +66,12 @@ def _run(args: argparse.Namespace) -> int:
         return 0
     if args.command == "doctor":
         return _doctor()
+    if args.command == "start":
+        local_runtime.ensure("embedding")
+        # One throwaway question makes the model read its fixed instructions.
+        answer("準備", [{"date": "2026-01-01", "text": "準備"}], local_runtime.ensure("chat"))
+        print("質問できます。")
+        return 0
     if args.command == "stop":
         print(f"{local_runtime.stop()}個のローカルモデルを停止しました。")
         return 0
@@ -96,13 +103,27 @@ def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _explain(code: str, store: Path) -> str:
+    damaged = ("JOURNAL_CHECKSUM_MISMATCH", "JOURNAL_FRAME_LENGTH_INVALID", "JOURNAL_HEADER_INVALID",
+               "JOURNAL_RECORD_TYPE_INVALID", "JOURNAL_COMMIT_INVARIANT_FAILED")
+    if code.startswith(damaged):
+        return (f"メモの保存ファイルが壊れています: {store}\n"
+                "ファイルは変更していません。バックアップがあれば、このファイルを別の場所に移してから、"
+                f"同じ名前で戻してください。\n詳細: {code}")
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # a redirected Japanese console cannot show every character
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     try:
-        return _run(_parser().parse_args(argv))
-    except (LocalRuntimeError, LocalServerError, PacketRejected, OSError, ValueError) as exc:
+        return _run(args)
+    except PacketRejected as exc:
+        print(f"エラー: {_explain(str(exc), args.store)}", file=sys.stderr)
+        return 1
+    except (LocalRuntimeError, LocalServerError, OSError, ValueError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1
 

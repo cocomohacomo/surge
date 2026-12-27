@@ -25,6 +25,7 @@ PYTHON_SHA256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb3
 COMMAND = '@"%~dp0python\\python.exe" -m surge_adapter.memory_cli %*\r\n'
 START = ('@echo off\r\ntitle SURGE\r\nset "PATH=%~dp0;%PATH%"\r\n'
          'call "%~dp0surge-memory.cmd" setup\r\n'
+         'if errorlevel 1 (pause & exit /b 1)\r\ncall "%~dp0surge-memory.cmd" start\r\n'
          'if errorlevel 1 (pause & exit /b 1)\r\ncd /d "%USERPROFILE%"\r\ncmd /k\r\n')
 
 

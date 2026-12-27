@@ -114,6 +114,18 @@ class LocalRuntimeTest(unittest.TestCase):
             self.assertEqual(local_runtime.stop(), 1)
             self.assertIsNone(local_runtime.running("chat"))
 
+    def test_damaged_notes_are_explained_in_japanese(self):
+        store = self.home / "m.journal"
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--store", str(store), "add", "締め日は25日"]), 0)
+            damaged = bytearray(store.read_bytes())
+            damaged[12] ^= 1
+            store.write_bytes(damaged)
+            self.assertEqual(main(["--store", str(store), "search", "--lexical", "締め日"]), 1)
+        self.assertIn("壊れています", errors.getvalue())
+        self.assertEqual(store.read_bytes(), damaged)
+
     @unittest.skipIf(sys.platform == "win32", "uses a shell script")
     def test_failed_start_is_reported(self):
         fake = self.home / "llama-server"
