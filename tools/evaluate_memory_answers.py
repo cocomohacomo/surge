@@ -24,7 +24,7 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
-from compare_memory_projectors import peak_rss_mib, wilson  # noqa: E402
+from compare_memory_projectors import peak_rss_mib as linux_peak_rss_mib, wilson  # noqa: E402
 from surge_adapter.long_term_memory import (  # noqa: E402
     BigramIndex, EmbeddingIndex, LongTermMemory, ServerEmbedder, answer)
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
@@ -92,6 +92,10 @@ def outcome(case, reply):
     if is_correct(case, reply):
         return "correct"
     return "wrong_answer" if reply["found"] else "missed"
+
+
+def peak_rss_mib(pid):
+    return linux_peak_rss_mib(pid) if Path("/proc").is_dir() else None
 
 
 def share(hits):
