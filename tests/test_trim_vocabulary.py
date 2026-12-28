@@ -163,6 +163,16 @@ class TrimVocabularyTests(unittest.TestCase):
         self.assertTrue(tv.is_wanted(300, spell("の公司"), is_word=lambda text: False))
         self.assertTrue(tv.is_wanted(300, spell("司"), is_word=lambda text: False))
 
+    def test_common_japanese_words_are_not_taken_for_chinese(self):
+        try:
+            is_word = tv.japanese_words()
+        except ImportError:
+            self.skipTest("janome is not installed")
+        for word in ("一般", "百貨", "万円", "手伝", "三月", "担当"):
+            self.assertTrue(is_word(word), word)
+        for word in ("可以", "硬件", "我就是", "一个"):
+            self.assertFalse(is_word(word), word)
+
 
 if __name__ == "__main__":
     unittest.main()

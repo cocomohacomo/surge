@@ -51,21 +51,39 @@ trust the wrong record:
 
 These extra calls are made only in those cases.
 
-## Under 1 GiB
-
-`python -m surge_adapter.trim_vocabulary model.gguf small.gguf` takes the rows of
-languages other than Japanese and common English out of a GGUF file. The
-remaining weights are unchanged and Japanese text is split into the same tokens.
-Of the 248,320 tokens of Qwen3.5-2B, 55,360 stay. Text in other languages can no
-longer be read or written.
+## Under one gigabyte
 
 ```
+pip install janome
+python -m surge_adapter.trim_vocabulary Qwen3.5-2B-IQ4_XS.gguf small.gguf --english 4000 --japanese
 llama-server -m small.gguf -c 2048 -np 1 --jinja --cache-ram 0 --ctx-checkpoints 2 --no-repack -b 128 -ub 128
 ```
 
+The first command takes tokens out of a GGUF file: other languages, Chinese words that are
+not Japanese (`--japanese`, looked up in the janome dictionary) and all but the most common
+English. The remaining weights are unchanged. @TOKENS@ of the 248,320 tokens of Qwen3.5-2B stay and
+the file shrinks from 1,173 to @MB@ MB. A word whose token is gone is still read and written,
+in smaller pieces. Of 938 prompts, records and questions, @SPLIT@ are split differently.
+Without `--english` and `--japanese` more is kept: 55,360 tokens, about 60 MiB.
+
+Where the memory goes, server and Python together (Linux):
+
+| | First version | Now |
+| --- | --- | --- |
+| Weights in use, server program | about 821 | @FILE@ |
+| Cache, checkpoints, work space | 142 | @OTHER@ |
+| Python with SURGE Core | 55 | @PY@ |
+| **Total** | **1,018 MiB** | **@TOTAL@ MiB** |
+
+One decimal gigabyte is 954 MiB. Of the 55 MiB of Python, 20 were the benchmark's own notes.
+
 ## Results
 
-84 questions not used for tuning (`test3`, about 400 records each half), GitHub runners,
+@RESULTS@
+
+### Before and after the change to the loop
+
+Measured once, with the first version (1,018 MiB) and before anybody had seen the questions. 84 questions not used for tuning (`test3`, about 400 records each half), GitHub runners,
 4 threads, no GPU. "Before" is the loop this started from (99a42b9) on the same trimmed model.
 
 | Qwen3.5-2B, trimmed | Right before | Right now | Wrong answers | Peak memory, server + Python |
@@ -90,7 +108,6 @@ The same questions one after another with 90 seconds of idle time after each, IQ
 recognize. People repeat their wording less than these questions do, so expect
 fewer of the former.
 
-
 ## What did not help
 
 All on tuning questions with the 2B model.
@@ -104,6 +121,11 @@ All on tuning questions with the 2B model.
 - **Smaller models.** Before the changes to the loop, with 84 questions, Qwen3.5-2B
   IQ4_XS (trimmed) had 68 right. Under 1 GiB, Ternary-Bonsai-2-2B had 55, Qwen3.5-0.8B
   52 (Q8) and 38 (Q4, trimmed), LFM2.5-1.2B-JP 50.
+- **Weights in four bits.** Storing the token rows that way saved about 45 MiB, and answers to
+  counting questions fell from 23 to 9 of 24.
+- **The cache in 8 bits** (`-ctk q8_0 -ctv q8_0`) saves 9 MiB, and `test3` fell from 78 to 72 of 84.
+- **Dropping tokens such as `{"`.** The model then lays out its JSON replies differently and answers worse.
+  They are always kept.
 - **Fewer checkpoints** in llama-server save about 38 MiB and take about 2.5 times as long.
 
 ## Limits
@@ -113,12 +135,12 @@ All on tuning questions with the 2B model.
 - Interests carry over only between subjects written in 「」 or people with さん, 様 or 氏,
   and only for questions about one of them.
 - Thoughts and their steps are kept in the journal, which grows with them. Nothing is removed yet.
-- Not measured on a laptop: battery, heat, Windows working set.
-- 1 GiB is 1,024 MiB. The total is slightly over one decimal gigabyte.
+- Windows is measured on a GitHub runner. Not measured on a laptop: speed, battery, heat.
 
 ## Measuring it
 
 `tools/benchmark_resident_mind.py model.gguf out.json --split dev2 --idle 90` asks
 the same questions with and without idle time in between and samples memory.
 `tools/measure_server_memory.py` compares server settings. `dev2` and `test2` were used
-for tuning. `test3` (`tools/resident_corpus.py`) was run once, after the last change.
+for tuning. `test3` (`tools/resident_corpus.py`) was run once after the last
+change to the loop. Since then it has been used to compare memory settings, so it is no longer unseen.

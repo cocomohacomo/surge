@@ -6,6 +6,7 @@ on:
     branches: [claude/project-thread-k85owo]
     paths:
       - "tools/benchmark_resident_mind.py"
+      - "surge_adapter/trim_vocabulary.py"
       - ".github/workflows/resident-mind-benchmark.yml"
 
 concurrency:
