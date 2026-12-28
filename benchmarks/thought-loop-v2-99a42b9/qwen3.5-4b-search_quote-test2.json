@@ -1,0 +1,1756 @@
+{
+ "model": "qwen3.5-4b",
+ "method": "search_quote",
+ "split": "test2",
+ "seeds": [
+  1,
+  2
+ ],
+ "context": 4096,
+ "window": 3600,
+ "quote": true,
+ "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+ "peak_rss_mib": 3336,
+ "rows": [
+  {
+   "id": "test2-1-000",
+   "kind": "none",
+   "question": "原田さんの内線は何番でしょうか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 25.2,
+   "calls": 1,
+   "prompt_tokens": 3108,
+   "evaluated_tokens": 3108,
+   "generated_tokens": 427,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/16 遠藤さんの席の内線は9079番。\", \"5/3 福田さんの席の内線は6793番。\", \"5/7 藤原さんの席の内線は1676番。\", \"6/18 青山さんの席の内線は4902番。\", \"6/25 三浦さんの席の内線は6578番。\", \"7/3 西村さんの席の内線は4998番。\", \"7/23 内線表に追記。9927是中川さん。\", \"7/31 藤原さんが横浜出張から戻った。交通費は6600円。\", \"8/1 「請求書自動照合」の画面案を原田さんとレビュー。ボタンの配置と文言を少し\",\"\\u304a\\u3051\\u308c\\u306a\\u3044\\u3053\\u3068\\u306b\\u304c\\u3051\\u3089\\u308c\\u305f\\u3044\\u3053\\u3068\\u306b\\u3059\\u308b\\u3053\\u3068\\u306b\\u3059\\u308b\\u3053\\u3068\\u306b\\u3059\\u308b\\u3053\\u3068\\u306b\\u3059\\u308b\\u3053\\u3068\\u306b\\u3059\\u308b\\u3053\", \"8/2 福田さんの富山出張について、交通費14600円を処理した。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-001",
+   "kind": "none",
+   "question": "小野さんの内線番号が知りたいです。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 18.01,
+   "calls": 1,
+   "prompt_tokens": 3188,
+   "evaluated_tokens": 3188,
+   "generated_tokens": 180,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/16 遠藤さんの席の内線は9079番。\", \"6/25 三浦さんの席の内線は6578番。\", \"6/30 内線表に追記。5025は太田さん。\", \"7/3 西村さんの席の内線は4998番。\", \"7/23 内線表に追記。9927是中川さん。\", \"7/24 今日から青山さんは富山オフィスで働く。\", \"7/31 藤原さんが横浜出張から戻った。交通費は6600円。\", \"8/2 福田さんの富山出張について、交通費14600円を処理した。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-002",
+   "kind": "none",
+   "question": "竹内さんの内線番号が知りたいです。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 13.02,
+   "calls": 1,
+   "prompt_tokens": 3174,
+   "evaluated_tokens": 3174,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-003",
+   "kind": "sum",
+   "question": "福田さんは出張の交通費に全部でいくら使いましたか?",
+   "accept": [
+    "52100"
+   ],
+   "found": true,
+   "answer": "32800円",
+   "correct": false,
+   "seconds": 21.74,
+   "calls": 1,
+   "prompt_tokens": 3111,
+   "evaluated_tokens": 3111,
+   "generated_tokens": 306,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/15 中川さんと昼食。駅前に新しくできた定食屋は混んでいたが、味は良かった。\", \"1/21 太田さんと昼食。駅前に新しくできた定食屋は混んでいたが、味は良かった。\", \"1/24 福田さんは盛岡オフィスで勤務している。\", \"1/30 福田さんが横浜出張から戻った。交通費は32800円。\", \"2/21 太田さんと昼食。駅前に新しくできた定食屋は混んでいたが、味は良かった。\", \"2/24 福田さんは盛岡オフィスで勤務している。\", \"3/10 西村さんの高松出張について、交通費1000円を処理した。\", \"3/24 福田さんから勉強会の誘い。テーマは議事録の書き方で、来週の夕方に開催。\", \"3/30 福田さんの高松出張について、交通費4700円を処理した。\", \"4/1 福田さんの高松出張について、交通費4700円を処理した。\", \"5/3 福田さんの席の内線は6793番。\", \"5/3 遠藤さんの盛岡出張について、交通費6400円を処理した。\"], \"answer\": \"32800円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-004",
+   "kind": "sum",
+   "question": "西村さんの出張交通費を合算するといくらですか?",
+   "accept": [
+    "69300"
+   ],
+   "found": true,
+   "answer": "219000円",
+   "correct": false,
+   "seconds": 18.95,
+   "calls": 1,
+   "prompt_tokens": 3096,
+   "evaluated_tokens": 3096,
+   "generated_tokens": 204,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 交通費11800円\", \"1/26 交通費は31400円\", \"3/10 交通費1000円\", \"4/1 交通費4700円\", \"4/6 交通費は21900円\", \"4/8 交通費は17700円\", \"4/10 交通費20900円\", \"5/3 交通費6400円\", \"5/11 交通費は25100円\", \"5/18 交通費は20000円\", \"5/28 交通費は24300円\", \"6/3 交通費22700円を処理した (原田さんなので除外)', \" ],\"answer\": \"219000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-005",
+   "kind": "sum",
+   "question": "坂本さんの出張にかかった交通費の合計は?",
+   "accept": [
+    "44800"
+   ],
+   "found": true,
+   "answer": "44800円",
+   "correct": true,
+   "seconds": 14.85,
+   "calls": 1,
+   "prompt_tokens": 3143,
+   "evaluated_tokens": 3143,
+   "generated_tokens": 75,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/15 岡山 14000円\", \"2/23 高松 10000円\", \"4/8 高松 17700円\", \"4/13 岡山 3100円\"], \"answer\": \"44800円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-006",
+   "kind": "sum",
+   "question": "遠藤さんの出張交通費を合算するといくらですか?",
+   "accept": [
+    "54700"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 24.38,
+   "calls": 1,
+   "prompt_tokens": 3075,
+   "evaluated_tokens": 3075,
+   "generated_tokens": 396,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2026-01-05 西村さんの盛岡出張について、交通費11800円を処理した。\", \"2026-01-26 西村さんが富山出張から戻った。交通費は31400円。\", \"2026-01-30 福田さんが横浜出張から戻った。交通費は32800円。\", \"2026-01-15 坂本さんの岡山出張について、交通費14000円を処理した。\", \"2026-02-23 坂本さんが高松出張から戻った。交通費は10000円。\", \"2026-02-26 能登観光の担当者から年度末の挨拶メール。返信は遠藤さんが挙\", \"2026-03-10 西村さんの高松出張について、交通費1000円を処理した。\", \"2026-04-01 福田さんの高松出張について、交通費4700円を処理した。\", \"2026-04-06 原田さんが盛岡出張から戻った。交通費は21900円。\", \"2026-04-08 坂本さんが高松出張から戻った。交通費は17700円。\", \"2026-04-10 遠藤さんの岡山出張について、交通費20900円を処理した。\", \"2026-04-16 遠藤さんの席の内線は9079番。 (非交通費情報)\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-007",
+   "kind": "sum",
+   "question": "藤原さんは出張の交通費に全部でいくら使いましたか?",
+   "accept": [
+    "28900"
+   ],
+   "found": true,
+   "answer": "80600円",
+   "correct": false,
+   "seconds": 15.56,
+   "calls": 1,
+   "prompt_tokens": 3091,
+   "evaluated_tokens": 3091,
+   "generated_tokens": 113,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/19 高松出張 2300円\", \"1/23 高松出張 10000円\", \"4/17 高松出張 17700円\", \"5/18 高松出張 20000円\", \"7/19 高松出張 2300円\", \"7/31 横浜出張 6600円\"], \"answer\": \"80600円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-008",
+   "kind": "sum",
+   "question": "原田さんの出張にかかった交通費の合計は?",
+   "accept": [
+    "81700"
+   ],
+   "found": true,
+   "answer": "21900円",
+   "correct": false,
+   "seconds": 20.05,
+   "calls": 1,
+   "prompt_tokens": 3128,
+   "evaluated_tokens": 3128,
+   "generated_tokens": 240,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 西村さん 11800円\", \"1/26 西村さん 31400円\", \"1/30 福田さん 32800円\", \"2/15 坂本さん 14000円\", \"2/23 坂本さん 10000円\", \"3/10 西村さん 1000円\", \"3/20 原田さん 健康診断のため午前休\", \"3/24 原田さん 健康診断のため午前休\", \"3/24 千曲農産の担当者から年度末の挨拶メール。返信は太田さんがまとめて行う。\", \"4/1 福田さん 4700円\", \"4/6 原田さん 21900円\", \"4/8 坂本さん 17700円 (高松出張から戻った。交通費は17700円。注意\"], \"answer\": \"21900円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-009",
+   "kind": "current",
+   "question": "「請求書自動照合」の予算は最終的にいくらになりましたか?",
+   "accept": [
+    "2700万円"
+   ],
+   "found": true,
+   "answer": "2700万円",
+   "correct": true,
+   "seconds": 12.74,
+   "calls": 1,
+   "prompt_tokens": 2948,
+   "evaluated_tokens": 2948,
+   "generated_tokens": 37,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/11 700万円\", \"5/10 2700万円\"], \"answer\": \"2700万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-010",
+   "kind": "lookup",
+   "question": "「請求書自動照合」はどこからの依頼ですか?",
+   "accept": [
+    "能登観光"
+   ],
+   "found": true,
+   "answer": "能登観光",
+   "correct": true,
+   "seconds": 13.64,
+   "calls": 1,
+   "prompt_tokens": 3141,
+   "evaluated_tokens": 3141,
+   "generated_tokens": 34,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 能登観光\", \"3/28 能登観光と再調整\"], \"answer\": \"能登観光\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-011",
+   "kind": "history",
+   "question": "「請求書自動照合」の納期は、はじめは何月何日でしたか?",
+   "accept": [
+    "11月13日"
+   ],
+   "found": true,
+   "answer": "11月19日",
+   "correct": false,
+   "seconds": 13.78,
+   "calls": 1,
+   "prompt_tokens": 3060,
+   "evaluated_tokens": 3060,
+   "generated_tokens": 51,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 能登観光へ送った計画書に「請求書自動照合」の納期を11月19日と記載し、\"], \"answer\": \"11月19日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-012",
+   "kind": "count",
+   "question": "「請求書自動照合」の不具合はこれまで何件報告されていますか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "5件",
+   "correct": false,
+   "seconds": 14.04,
+   "calls": 1,
+   "prompt_tokens": 3005,
+   "evaluated_tokens": 3005,
+   "generated_tokens": 74,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/9 通知メールが届かない\", \"5/12 検索結果が二重に出る\", \"5/13 CSVの文字が化ける\", \"6/13 帳票の金額がずれる\", \"7/7 検索結果が二重に出る\"], \"answer\": \"5件\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-013",
+   "kind": "hop",
+   "question": "「請求書自動照合」の責任者の勤務先オフィスを教えてください。",
+   "accept": [
+    "富山"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 20.95,
+   "calls": 1,
+   "prompt_tokens": 3068,
+   "evaluated_tokens": 3068,
+   "generated_tokens": 295,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/6 遠藤さんが「契約更新リマインダー」の新しい責任者になった\", \"4/17 三浦さんが「請求書自動照合」の新しい責任者になった\", \"7/17 今日から遠藤さんは長崎オフィスで働く\", \"7/24 今日から青山さんは富山オフィスで働く\", \"6/12 本日付で遠藤さんが「研修動画配信」の新しい責任者になった\", \"6/26 本日付で太田さんが「工場見学予約サイト」の新しい責任者になった\", \"5/2 本日付で青山さんが「多言語案内板」の新しい責任者になった\", \"5/31 今日から三浦さんは富山オフィスで働く\", \"4/2 「請求書自動照合」の受注が決定。依頼主は能登観光。責任者には遠藤さんが就\", \"1/12 「多言語案内板」の受注が決定。依頼主は鳴門造船。責任者には太田さんが就\", \"1/15 「工場見学予約サイト」の受注が決定。依頼主は長良繊維。責任者には中川が\", \"1/14 武蔵野出版の依頼で「契約更新リマインダー」を始めることになり、三浦を\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-014",
+   "kind": "current",
+   "question": "「工場見学予約サイト」には現時点でいくらの予算がありますか?",
+   "accept": [
+    "3100万円"
+   ],
+   "found": true,
+   "answer": "3100万円",
+   "correct": true,
+   "seconds": 13.85,
+   "calls": 1,
+   "prompt_tokens": 2969,
+   "evaluated_tokens": 2969,
+   "generated_tokens": 67,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"6/10 再見積もりの結果、「工場見学予約サイト」の予算は3100万円になった。\", \"6/26 本日付で太田さんが「工場見学予約サイト」の新しい責任者になった。\"], \"answer\": \"3100万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-015",
+   "kind": "lookup",
+   "question": "「工場見学予約サイト」はどの会社の仕事ですか?",
+   "accept": [
+    "長良繊維"
+   ],
+   "found": true,
+   "answer": "長良繊維",
+   "correct": true,
+   "seconds": 13.12,
+   "calls": 1,
+   "prompt_tokens": 2926,
+   "evaluated_tokens": 2926,
+   "generated_tokens": 50,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/15 依頼主は長良繊維\", \"4/8 長良繊維の都合による\", \"4/28 長良繊維と再調整\"], \"answer\": \"長良繊維\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-016",
+   "kind": "history",
+   "question": "「工場見学予約サイト」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "11月19日"
+   ],
+   "found": true,
+   "answer": "11月19日",
+   "correct": true,
+   "seconds": 14.26,
+   "calls": 1,
+   "prompt_tokens": 3035,
+   "evaluated_tokens": 3035,
+   "generated_tokens": 68,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/15 長良繊維。責任者には中川さんが就く。\", \"2/4 長良繊維へ送った計画書に「工場見学予約サイト」の納期を11月19日と記載\"], \"answer\": \"11月19日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-017",
+   "kind": "count",
+   "question": "「工場見学予約サイト」の不具合件数を教えてください。",
+   "accept": [
+    "3"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 15.32,
+   "calls": 1,
+   "prompt_tokens": 2974,
+   "evaluated_tokens": 2974,
+   "generated_tokens": 114,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/19 西村さんが説明\", \"2/21 西村さんが説明\", \"4/15 竹内さんが説明\", \"6/21 竹内さんが説明\", \"6/25 原田さんが説明\", \"7/7 西村さんが直した\", \"7/13 青山さんが直した\", \"7/23 10月10日採用しなかった\", \"7/30 中川さんが説明\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-018",
+   "kind": "hop",
+   "question": "「工場見学予約サイト」の責任者と話したいです。内線番号は?",
+   "accept": [
+    "5025"
+   ],
+   "found": true,
+   "answer": "5025",
+   "correct": true,
+   "seconds": 13.88,
+   "calls": 1,
+   "prompt_tokens": 3029,
+   "evaluated_tokens": 3029,
+   "generated_tokens": 56,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"6/26 太田さんが「工場見学予約サイト」の新しい責任者になった\", \"6/30 内線表に追記。5025は太田さん\"], \"answer\": \"5025\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-019",
+   "kind": "current",
+   "question": "「点検記録アプリ」には現時点でいくらの予算がありますか?",
+   "accept": [
+    "3700万円"
+   ],
+   "found": true,
+   "answer": "3700万円",
+   "correct": true,
+   "seconds": 13.41,
+   "calls": 1,
+   "prompt_tokens": 3088,
+   "evaluated_tokens": 3088,
+   "generated_tokens": 39,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/31 予算2900万円\", \"5/8 予算3700万円\"], \"answer\": \"3700万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-020",
+   "kind": "lookup",
+   "question": "「点検記録アプリ」の依頼主を教えてください。",
+   "accept": [
+    "千曲農産"
+   ],
+   "found": true,
+   "answer": "能登観光、鳴門造船、長良繊維、瀬戸内交通、赤城電設、千曲農産",
+   "correct": true,
+   "seconds": 15.48,
+   "calls": 1,
+   "prompt_tokens": 3125,
+   "evaluated_tokens": 3125,
+   "generated_tokens": 97,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 能登観光\", \"1/12 鳴門造船\", \"1/15 長良繊維\", \"1/18 瀬戸内交通\", \"1/20 赤城電設\", \"1/24 千曲農産\"], \"answer\": \"能登観光、鳴門造船、長良繊維、瀬戸内交通、赤城電設、千曲農産\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-021",
+   "kind": "history",
+   "question": "初めに約束した「点検記録アプリ」の納期はいつですか?",
+   "accept": [
+    "12月27日"
+   ],
+   "found": true,
+   "answer": "12月27日",
+   "correct": true,
+   "seconds": 15.4,
+   "calls": 1,
+   "prompt_tokens": 2999,
+   "evaluated_tokens": 2999,
+   "generated_tokens": 108,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/24 千曲農産の依頼で「点検記録アプリ」を始めることになり、藤原さんを責任者\", \"2/12 千曲農産の了解を得た（納期12月27日）\", \"3/8 千曲農産と再調整。12月27日としていた「点検記録アプリ」の納期は、10\"\n  ],\"answer\": \"12月27日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-022",
+   "kind": "count",
+   "question": "「点検記録アプリ」の不具合はこれまで何件報告されていますか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "10件",
+   "correct": false,
+   "seconds": 16.13,
+   "calls": 1,
+   "prompt_tokens": 2979,
+   "evaluated_tokens": 2979,
+   "generated_tokens": 142,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/19 CSVの文字が化ける\", \"3/20 画面の応答が極端に遅い\", \"4/9 通知メールが届かない\", \"5/13 CSVの文字が化ける\", \"5/25 画面の応答が極端に遅い\", \"6/12 ログイン画面が表示されない\", \"6/13 帳票の金額がずれる\", \"6/20 帳票の金額がずれる\", \"7/7 検索結果が二重に出る\", \"7/13 通知メールが届かない\"], \"answer\": \"10件\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-023",
+   "kind": "hop",
+   "question": "「点検記録アプリ」の現責任者はどこのオフィスの人ですか?",
+   "accept": [
+    "富山"
+   ],
+   "found": true,
+   "answer": "富山オフィス",
+   "correct": true,
+   "seconds": 14.14,
+   "calls": 1,
+   "prompt_tokens": 3095,
+   "evaluated_tokens": 3095,
+   "generated_tokens": 53,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"6/12 点検記録アプリの責任者を青山さんに変更した。引き継ぎは完了。\", \"7/24 今日から青山さんは富山オフィスで働く。\"], \"answer\": \"富山オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-024",
+   "kind": "lookup",
+   "question": "「採用管理リニューアル」の依頼主を教えてください。",
+   "accept": [
+    "瀬戸内交通"
+   ],
+   "found": true,
+   "answer": "能登観光、鳴門造船",
+   "correct": false,
+   "seconds": 12.82,
+   "calls": 1,
+   "prompt_tokens": 2959,
+   "evaluated_tokens": 2959,
+   "generated_tokens": 41,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/5 依頼主は能登観光\", \"1/12 依頼主は鳴門造船\"], \"answer\": \"能登観光、鳴門造船\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-025",
+   "kind": "history",
+   "question": "「採用管理リニューアル」の納期は、はじめは何月何日でしたか?",
+   "accept": [
+    "12月23日"
+   ],
+   "found": true,
+   "answer": "12月23日",
+   "correct": true,
+   "seconds": 13.32,
+   "calls": 1,
+   "prompt_tokens": 3000,
+   "evaluated_tokens": 3000,
+   "generated_tokens": 47,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/8 瀬戸内交通へ送った計画書に「採用管理リニューアル」の納期を12月23日と\"], \"answer\": \"12月23日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-026",
+   "kind": "count",
+   "question": "「採用管理リニューアル」の不具合はこれまで何件報告されていますか?",
+   "accept": [
+    "3"
+   ],
+   "found": true,
+   "answer": "4件",
+   "correct": false,
+   "seconds": 15.35,
+   "calls": 1,
+   "prompt_tokens": 2930,
+   "evaluated_tokens": 2930,
+   "generated_tokens": 123,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/28 利用者から不具合の報告。帳票の金額がずれるとのこと。遠藤さんが直した。\", \"3/12 利用者から不具合の報告。一部の権限設定が反映されないとのこと。竹内さん\", \"5/7 利用者から不具合の報告。通知メールが届かないとのこと。三浦さんが直した。\", \"7/7 利用者から不具合の報告。検索結果が二重に出るとのこと。西村さんが直した。\"], \"answer\": \"4件\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-027",
+   "kind": "hop",
+   "question": "「採用管理リニューアル」の責任者と話したいです。内線番号は?",
+   "accept": [
+    "9927"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 19.73,
+   "calls": 1,
+   "prompt_tokens": 2969,
+   "evaluated_tokens": 2969,
+   "generated_tokens": 269,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/6 遠藤さんが「契約更新リマインダー」の新しい責任者になった。\", \"4/17 本日付で三浦さんが「請求書自動照合」の新しい責任者になった。\", \"5/2 本日付で青山さんが「多言語案内板」の新しい責任者になった。\", \"5/12 「点検記録アプリ」の責任者を青山さんに変更した。\", \"6/12 本日付で遠藤さんが「研修動画配信」の新しい責任者になった。\", \"6/26 本日付で太田さんが「工場見学予約サイト」の新しい責任者になった。\", \"4/7 内線表に追記。1224は坂本さん。\", \"4/16 遠藤さんの席の内線は9079番。\", \"4/25 三浦さんの席の内線は6578番。\", \"5/3 福田さんの席の内線は6793番。\", \"5/7 藤原さんの席の内線は1676番。\", \"6/18 青山さんの席の内線は4902番。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-028",
+   "kind": "current",
+   "question": "今のところ「採用管理リニューアル」の納期は何月何日ですか?",
+   "accept": [
+    "12月27日"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 14.59,
+   "calls": 1,
+   "prompt_tokens": 2999,
+   "evaluated_tokens": 2999,
+   "generated_tokens": 90,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"3/20 瀬戸内交通と再調整。12月23日としていた「採用管理リニューアル」の納\",\"\",\"期は、12月27日に改めた。\", \"7/7 「採用管理リニューアル」の納期を11月26日に変えたいと相談したが、瀬戸\", \"内交通に断られた。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-029",
+   "kind": "lookup",
+   "question": "「車両位置モニター」はどの会社の仕事ですか?",
+   "accept": [
+    "霧島乳業"
+   ],
+   "found": true,
+   "answer": "霧島乳業",
+   "correct": true,
+   "seconds": 10.16,
+   "calls": 1,
+   "prompt_tokens": 2274,
+   "evaluated_tokens": 2274,
+   "generated_tokens": 36,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/13 霧島乳業の依頼で「車両位置モニター」を始めることになり\"], \"answer\": \"霧島乳業\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-030",
+   "kind": "history",
+   "question": "「車両位置モニター」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "11月28日"
+   ],
+   "found": true,
+   "answer": "11月28日",
+   "correct": true,
+   "seconds": 22.48,
+   "calls": 1,
+   "prompt_tokens": 3126,
+   "evaluated_tokens": 3126,
+   "generated_tokens": 326,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/13 霧島乳業の依頼で「車両位置モニター」を始めることになり、太田さんを責任\",\"\", \"1/16 「車両位置モニター」の画面案を太田さんとレビュー。ボタンの配置と文言を\", \"1/22 「車両位置モニター」の画面案を中川さんとレビュー。ボタンの配置と文言を\", \"2/4 役員会で「車両位置モニター」の予算300万円が認められた。\", \"2/6 「車両位置モニター」の納期を11月28日とすることで、霧島乳業の了解を得\", \"4/15 「車両位置モニター」の納期が11月28日から8月2日へ変わった。霧島乳\", \"7/11 「車両位置モニター」の予算が500万円に増減調整された。\", \"7/23 「車両位置モニター」の納期を12月24日とする案は、検討の結果、採用し\", \"7/23 「工場見学予約サイト」の納期を10月10日とする案は、検討の結果、採用\", \"8/3 「研修動画配信」の納期を12月15日に変えたいと相談したが、赤城電設に断\", \"1/13 霧島乳業の依頼で「車両位置モニター」を始めることになり、太田さんを責任\"], \"answer\": \"11月28日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-031",
+   "kind": "count",
+   "question": "「車両位置モニター」の不具合件数を教えてください。",
+   "accept": [
+    "2"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 14.31,
+   "calls": 1,
+   "prompt_tokens": 3001,
+   "evaluated_tokens": 3001,
+   "generated_tokens": 82,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/6 霧島乳業の了解を得た\", \"4/15 霧島乳業の都合による\", \"7/11 予算が500万円に増減調整された\", \"7/23 納期を12月24日とする案は、検討の結果、採用しなかった\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-032",
+   "kind": "hop",
+   "question": "「車両位置モニター」の現責任者はどこのオフィスの人ですか?",
+   "accept": [
+    "長崎"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 20.03,
+   "calls": 1,
+   "prompt_tokens": 3019,
+   "evaluated_tokens": 3019,
+   "generated_tokens": 272,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2026-05-25 藤原さんが直した\", \"2026-05-31 今日から三浦さんは富山オフィスで働く\", \"2026-06-12 「点検記録アプリ」の責任者を青山さんに変更した\", \"2026-06-12 本日付で遠藤さんが「研修動画配信」の新しい責任者になった\", \"2026-06-26 本日付で太田さんが「工場見学予約サイト」の新しい責任者\", \"2026-07-17 今日から遠藤さんは長崎オフィスで働く\", \"2026-07-24 今日から青山さんは富山オフィスで働く\", \"2026-07-27 備品の棚卸し。モニターの台数が台帳と合わず、総務に確認を\", \"2026-07-27 備品の棚卸し。モニターの台数が台帳と合わず、総務に確認を\", \"2026-08-01 「契約更新リマインダー」のテスト計画を太田さんが説明\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-033",
+   "kind": "current",
+   "question": "「車両位置モニター」はいつ納品することになっていますか?",
+   "accept": [
+    "8月2日"
+   ],
+   "found": true,
+   "answer": "8月2日",
+   "correct": true,
+   "seconds": 13.3,
+   "calls": 1,
+   "prompt_tokens": 3001,
+   "evaluated_tokens": 3001,
+   "generated_tokens": 50,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/6 納期を11月28日\", \"4/15 納期が11月28日から8月2日へ変わった\"], \"answer\": \"8月2日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-034",
+   "kind": "none",
+   "question": "「多言語案内板」の予算はいくらに決まりましたか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 15.21,
+   "calls": 1,
+   "prompt_tokens": 2947,
+   "evaluated_tokens": 2947,
+   "generated_tokens": 121,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/12 多言語案内板の受注が決定。依頼主は鳴門造船。責任者には太田さんが就く。\", \"5/2 本日付で青山さんが「多言語案内板」の新しい責任者になった。\", \"6/12 「点検記録アプリ」の責任者を青山さんに変更した。引き継ぎは完了。\", \"6/28 小野さんが「多言語案内板」の不具合を修正。症状は「一部の権限設定が反映\"],\"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-035",
+   "kind": "lookup",
+   "question": "「多言語案内板」はどの会社の仕事ですか?",
+   "accept": [
+    "鳴門造船"
+   ],
+   "found": true,
+   "answer": "鳴門造船",
+   "correct": true,
+   "seconds": 8.85,
+   "calls": 1,
+   "prompt_tokens": 2004,
+   "evaluated_tokens": 2004,
+   "generated_tokens": 25,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/12 依頼主は鳴門造船\"], \"answer\": \"鳴門造船\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-036",
+   "kind": "history",
+   "question": "「多言語案内板」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "11月9日"
+   ],
+   "found": true,
+   "answer": "11月9日",
+   "correct": true,
+   "seconds": 13.34,
+   "calls": 1,
+   "prompt_tokens": 3040,
+   "evaluated_tokens": 3040,
+   "generated_tokens": 38,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/9 鳴門造船の了解を得た。納期を11月9日とすることで\"], \"answer\": \"11月9日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-037",
+   "kind": "count",
+   "question": "「多言語案内板」の不具合件数を教えてください。",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "13",
+   "correct": false,
+   "seconds": 16.38,
+   "calls": 1,
+   "prompt_tokens": 3005,
+   "evaluated_tokens": 3005,
+   "generated_tokens": 148,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/19 点検記録アプリ\", \"2/21 研修動画配信\", \"3/12 採用管理リニューアル\", \"4/9 請求書自動照合\", \"5/7 採用管理リニューアル\", \"5/12 研修動画配信\", \"5/12 工場見学予約サイト\", \"5/13 契約更新リマインダー\", \"5/25 車両位置モニター\", \"6/12 車両位置モニター\", \"6/13 請求書自動照合\", \"6/20 工場見学予約サイト (帳票の金額がずれる)\"], \"answer\": \"13\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-038",
+   "kind": "hop",
+   "question": "「多言語案内板」の責任者の内線番号が知りたいです。",
+   "accept": [
+    "4902"
+   ],
+   "found": true,
+   "answer": "4902",
+   "correct": true,
+   "seconds": 14.12,
+   "calls": 1,
+   "prompt_tokens": 3130,
+   "evaluated_tokens": 3130,
+   "generated_tokens": 50,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"5/2 青山さんが「多言語案内板」の新しい責任者になった\", \"6/18 青山さんの席の内線は4902番\"], \"answer\": \"4902\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-039",
+   "kind": "current",
+   "question": "「多言語案内板」はいつ納品することになっていますか?",
+   "accept": [
+    "10月24日"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 13.07,
+   "calls": 1,
+   "prompt_tokens": 2941,
+   "evaluated_tokens": 2941,
+   "generated_tokens": 46,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"3/16 鳴門造船と再調整。11月9日としていた「多言語案内板」の納期は、10月\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-040",
+   "kind": "none",
+   "question": "「契約更新リマインダー」の予算はいくらに決まりましたか?",
+   "accept": null,
+   "found": true,
+   "answer": "500万円",
+   "correct": false,
+   "seconds": 13.04,
+   "calls": 1,
+   "prompt_tokens": 2919,
+   "evaluated_tokens": 2919,
+   "generated_tokens": 47,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/11 700万円\", \"4/6 遠藤さんが責任者になった\", \"7/11 500万円\"], \"answer\": \"500万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-1-041",
+   "kind": "none",
+   "question": "「研修動画配信」の予算はいくらに決まりましたか?",
+   "accept": null,
+   "found": true,
+   "answer": "2700万円",
+   "correct": false,
+   "seconds": 12.7,
+   "calls": 1,
+   "prompt_tokens": 2940,
+   "evaluated_tokens": 2940,
+   "generated_tokens": 36,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/4 300万円\", \"5/10 2700万円\"], \"answer\": \"2700万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-000",
+   "kind": "none",
+   "question": "原田さんの内線は何番でしょうか?",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 12.55,
+   "calls": 1,
+   "prompt_tokens": 3067,
+   "evaluated_tokens": 3067,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-001",
+   "kind": "none",
+   "question": "小野さんの内線番号が知りたいです。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 13.04,
+   "calls": 1,
+   "prompt_tokens": 3178,
+   "evaluated_tokens": 3178,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-002",
+   "kind": "none",
+   "question": "竹内さんの内線番号が知りたいです。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 12.96,
+   "calls": 1,
+   "prompt_tokens": 3146,
+   "evaluated_tokens": 3146,
+   "generated_tokens": 11,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-003",
+   "kind": "sum",
+   "question": "坂本さんの出張にかかった交通費の合計は?",
+   "accept": [
+    "97100"
+   ],
+   "found": true,
+   "answer": "236000円",
+   "correct": false,
+   "seconds": 18.14,
+   "calls": 1,
+   "prompt_tokens": 3155,
+   "evaluated_tokens": 3155,
+   "generated_tokens": 176,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/28 5900円\", \"1/31 36000円\", \"2/10 34300円\", \"2/18 12700円\", \"2/23 13400円\", \"3/1 22200円\", \"3/5 午前休\", \"3/7 24200円\", \"3/15 23600円\", \"3/16 不具合修正\", \"3/22 5900円\", \"4/2 納期変更 (12/12→11/25) 交通費なしの記載のみ\"], \"answer\": \"236000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-004",
+   "kind": "sum",
+   "question": "福田さんの出張にかかった交通費の合計は?",
+   "accept": [
+    "123300"
+   ],
+   "found": true,
+   "answer": "222000円",
+   "correct": false,
+   "seconds": 14.65,
+   "calls": 1,
+   "prompt_tokens": 3107,
+   "evaluated_tokens": 3107,
+   "generated_tokens": 70,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"5/20 長崎オフィスに転勤\", \"6/20 多言語案内板の不具合修正\", \"7/22 請求書自動照合の不具合修正\", \"7/28 健康診断のため午前休\"], \"answer\": \"222000円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-005",
+   "kind": "sum",
+   "question": "竹内さんの出張にかかった交通費の合計は?",
+   "accept": [
+    "170500"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 17.74,
+   "calls": 1,
+   "prompt_tokens": 3098,
+   "evaluated_tokens": 3098,
+   "generated_tokens": 172,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/11 藤原さん昼食\", \"1/14 遠藤席内線8280\", \"1/17 竹内車両位置モニターテスト\", \"1/19 竹内盛岡勤務\", \"1/20 遠藤昼食\", \"1/21 遠藤昼食\", \"1/26 藤原昼食\", \"1/28 坂本岡山戻り交通費5900\", \"1/30 原田昼食\", \"1/31 三浦昼食\", \"1/31 竹内富山戻り交通費36000\", \"1/31 武蔵野挨拶メール返信竹内まとめ\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-006",
+   "kind": "sum",
+   "question": "太田さんは出張の交通費に全部でいくら使いましたか?",
+   "accept": [
+    "81100"
+   ],
+   "found": true,
+   "answer": "13100円",
+   "correct": false,
+   "seconds": 15.77,
+   "calls": 1,
+   "prompt_tokens": 3093,
+   "evaluated_tokens": 3093,
+   "generated_tokens": 107,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/6 太田さんを責任者に任命\", \"1/12 太田さんは岡山オフィスで勤務\", \"4/10 9573は太田さん\", \"4/23 今日から太田さんは富山オフィスで働く\", \"5/11 太田さんが健康診断のため午前休\", \"7/29 太田さんが「点検記録アプリ」の不具合を修正\"], \"answer\": \"13100円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-007",
+   "kind": "sum",
+   "question": "藤原さんの出張交通費を合算するといくらですか?",
+   "accept": [
+    "84400"
+   ],
+   "found": true,
+   "answer": "22100円",
+   "correct": false,
+   "seconds": 19.81,
+   "calls": 1,
+   "prompt_tokens": 3094,
+   "evaluated_tokens": 3094,
+   "generated_tokens": 227,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/10 坂本さん 5900円\", \"1/31 竹内さん 36000円\", \"2/10 福田さん 34300円\", \"2/18 藤原さん 12700円\", \"2/23 藤原さん 13400円\", \"3/1 竹内さん 22200円\", \"3/7 遠藤さん 24200円\", \"3/15 坂本さん 23600円\", \"3/22 遠藤さん 5900円\", \"4/4 赤城電設 返信\", \"4/4 竹内さん 29100円\", \"4/6 福田さん 19000円 (富山出張は4/6 福田さん 19000円 処理\"], \"answer\": \"22100円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-008",
+   "kind": "sum",
+   "question": "遠藤さんの出張交通費を合算するといくらですか?",
+   "accept": [
+    "35900"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 21.72,
+   "calls": 1,
+   "prompt_tokens": 3075,
+   "evaluated_tokens": 3075,
+   "generated_tokens": 319,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/10 福田さんの長崎出張について、交通費34300円を処理した。\", \"2/18 藤原さんの高松出張について、交通費12700円を処理した。\", \"2/23 藤原さんの横浜出張について、交通費13400円を処理した。\", \"3/7 遠藤さんの富山出張について、交通費24200円を処理した。\", \"3/22 遠藤さんの岡山出張について、交通費5900円を処理した。\", \"4/4 竹内さんの岡山出張について、交通費29100円を処理した。\", \"4/6 福田さんの富山出張について、交通費19000円を処理した。\", \"4/13 竹内さんの横浜出張について、交通費35900円を処理した。\", \"4/15 福田さんの盛岡出張について、交通費17200円を処理した。\", \"4/20 太田さんの岡山出張について、交通費30100円を処理した。\", \"4/20 福田さんの横浜出張について、交通費16100円を処理した。\", \"4/30 藤原さんが岡山出張から戻った。交通費は22100円。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-009",
+   "kind": "current",
+   "question": "「請求書自動照合」の予算、直近の金額はいくらですか?",
+   "accept": [
+    "3600万円"
+   ],
+   "found": true,
+   "answer": "3600万円",
+   "correct": true,
+   "seconds": 13.24,
+   "calls": 1,
+   "prompt_tokens": 3001,
+   "evaluated_tokens": 3001,
+   "generated_tokens": 45,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"6/14 「請求書自動照合」の予算が3600万円に増減調整された。以後はこの額で\"], \"answer\": \"3600万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-010",
+   "kind": "lookup",
+   "question": "「請求書自動照合」はどこからの依頼ですか?",
+   "accept": [
+    "鳴門造船"
+   ],
+   "found": true,
+   "answer": "赤城電設",
+   "correct": false,
+   "seconds": 13.97,
+   "calls": 1,
+   "prompt_tokens": 3164,
+   "evaluated_tokens": 3164,
+   "generated_tokens": 41,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/14 依頼主は瀬戸内交通\", \"4/11 依頼主は赤城電設\"], \"answer\": \"赤城電設\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-011",
+   "kind": "history",
+   "question": "初めに約束した「請求書自動照合」の納期はいつですか?",
+   "accept": [
+    "9月22日"
+   ],
+   "found": true,
+   "answer": "9月1日",
+   "correct": false,
+   "seconds": 18.99,
+   "calls": 1,
+   "prompt_tokens": 3029,
+   "evaluated_tokens": 3029,
+   "generated_tokens": 225,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/24 鳴門造船の依頼で「請求書自動照合」を始めることになり、青山さんを責任者\", \"1/28 鳴門造船へ送った計画書に「請求書自動照合」の納期を9月22日と記載し、\", \"4/6 鳴門造船と再調整。9月22日としていた「請求書自動照合」の納期は、9月1\", \"4/11 「請求書自動照合」の責任者を西村さんに変更した。\", \"6/14 「請求書自動照合」の予算が3600万円に増減調整された。\", \"6/23 「請求書自動照合」の納期を10月12日とする案は、検討の結果、採用し。\", \"7/30 「点検記録アプリ」の納期を9月3日とする案は、検討の結果、採用し。\"], \"answer\": \"9月1日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-012",
+   "kind": "count",
+   "question": "「請求書自動照合」の不具合はこれまで何件報告されていますか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "12件",
+   "correct": false,
+   "seconds": 16.37,
+   "calls": 1,
+   "prompt_tokens": 2982,
+   "evaluated_tokens": 2982,
+   "generated_tokens": 145,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/9 不具合報告\", \"3/3 不具合報告\", \"3/9 不具合報告\", \"3/19 不具合報告\", \"3/26 不具合報告\", \"3/29 不具合報告\", \"4/10 不具合報告\", \"4/16 不具合報告\", \"5/12 不具合報告\", \"5/24 不具合報告\", \"5/25 不具合報告\", \"6/2 不具合報告 (採用管理)', '6/7 不具合報告 (研修動画)', '\"],\"answer\": \"12件\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-013",
+   "kind": "hop",
+   "question": "「請求書自動照合」の責任者の勤務先オフィスを教えてください。",
+   "accept": [
+    "岡山"
+   ],
+   "found": true,
+   "answer": "岡山オフィス",
+   "correct": true,
+   "seconds": 13.3,
+   "calls": 1,
+   "prompt_tokens": 3051,
+   "evaluated_tokens": 3051,
+   "generated_tokens": 38,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/11 責任者を西村さんに変更\", \"4/22 西村さんは岡山オフィスで働く\"], \"answer\": \"岡山オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-014",
+   "kind": "current",
+   "question": "「工場見学予約サイト」の予算は最終的にいくらになりましたか?",
+   "accept": [
+    "3500万円"
+   ],
+   "found": true,
+   "answer": "3500万円",
+   "correct": true,
+   "seconds": 12.76,
+   "calls": 1,
+   "prompt_tokens": 2963,
+   "evaluated_tokens": 2963,
+   "generated_tokens": 38,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/24 2700万円\", \"6/20 3500万円\"], \"answer\": \"3500万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-015",
+   "kind": "lookup",
+   "question": "「工場見学予約サイト」はどの会社の仕事ですか?",
+   "accept": [
+    "瀬戸内交通"
+   ],
+   "found": true,
+   "answer": "瀬戸内交通",
+   "correct": true,
+   "seconds": 11.86,
+   "calls": 1,
+   "prompt_tokens": 2742,
+   "evaluated_tokens": 2742,
+   "generated_tokens": 27,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 依頼主は瀬戸内交通\"], \"answer\": \"瀬戸内交通\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-016",
+   "kind": "history",
+   "question": "「工場見学予約サイト」の納期は、はじめは何月何日でしたか?",
+   "accept": [
+    "12月12日"
+   ],
+   "found": true,
+   "answer": "12月12日",
+   "correct": true,
+   "seconds": 14.23,
+   "calls": 1,
+   "prompt_tokens": 3065,
+   "evaluated_tokens": 3065,
+   "generated_tokens": 65,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 瀬戸内交通。責任者には西村さんが就く。\", \"2/10 工場見学予約サイトの納期を12月12日とすることで、瀬戸内交通の了解\"], \"answer\": \"12月12日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-017",
+   "kind": "count",
+   "question": "「工場見学予約サイト」では何回不具合がありましたか?",
+   "accept": [
+    "2"
+   ],
+   "found": true,
+   "answer": "12回",
+   "correct": false,
+   "seconds": 16.03,
+   "calls": 1,
+   "prompt_tokens": 2898,
+   "evaluated_tokens": 2898,
+   "generated_tokens": 145,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/6 不具合の報告\", \"2/18 不具合の報告\", \"3/3 不具合の報告\", \"3/19 不具合の報告\", \"3/26 不具合の報告\", \"3/29 不具合の報告\", \"4/10 不具合の報告\", \"4/16 不具合の報告\", \"5/12 不具合の報告\", \"5/24 不具合の報告\", \"6/2 不具合の報告\", \"6/7 不具合の報告 (研修動画配信)\"], \"answer\": \"12回\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-018",
+   "kind": "hop",
+   "question": "「工場見学予約サイト」の責任者と話したいです。内線番号は?",
+   "accept": [
+    "8403"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 17.5,
+   "calls": 1,
+   "prompt_tokens": 3051,
+   "evaluated_tokens": 3051,
+   "generated_tokens": 177,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 責任者には西村さんが就く\", \"4/11 「請求書自動照合」の責任者を西村さんに変更した。引き継ぎは完了。\", \"4/20 「多言語案内板」の責任者を中川さんに変更した。引き継ぎは完了。\", \"4/27 本日付で青山さんが「採用管理リニューアル」の新しい責任者になった。\", \"5/24 中川さんが「工場見学予約サイト」の不具合を修正。\", \"7/14 「研修動画配信」の責任者を西村さんに変更した。引き継ぎは完了。\", \"7/27 能登観光を訪問。先方の新しい受付システムを見学し、参考になる点をメモ。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-019",
+   "kind": "current",
+   "question": "「点検記録アプリ」には現時点でいくらの予算がありますか?",
+   "accept": [
+    "1100万円"
+   ],
+   "found": true,
+   "answer": "1100万円",
+   "correct": true,
+   "seconds": 13.26,
+   "calls": 1,
+   "prompt_tokens": 3023,
+   "evaluated_tokens": 3023,
+   "generated_tokens": 44,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"5/29 点検記録アプリの予算が1100万円に増減調整された。以後はこの額で管理\"], \"answer\": \"1100万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-020",
+   "kind": "lookup",
+   "question": "「点検記録アプリ」はどの会社の仕事ですか?",
+   "accept": [
+    "霧島乳業"
+   ],
+   "found": true,
+   "answer": "霧島乳業",
+   "correct": true,
+   "seconds": 8.16,
+   "calls": 1,
+   "prompt_tokens": 1754,
+   "evaluated_tokens": 1754,
+   "generated_tokens": 37,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 霧島乳業の依頼で「点検記録アプリ」を始めることになり\"], \"answer\": \"霧島乳業\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-021",
+   "kind": "history",
+   "question": "「点検記録アプリ」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "9月28日"
+   ],
+   "found": true,
+   "answer": "9月28日",
+   "correct": true,
+   "seconds": 17.19,
+   "calls": 1,
+   "prompt_tokens": 3149,
+   "evaluated_tokens": 3149,
+   "generated_tokens": 152,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 霧島乳業の依頼で「点検記録アプリ」を始めることになり、遠藤さんを責任者\", \"1/27 武蔵野出版へ送った計画書に「多言語案内板」の納期を10月26日と記載し\", \"2/13 霧島乳業へ送った計画書に「点検記録アプリ」の納期を9月28日と記載し、\", \"3/19 霧島乳業と再調整。9月28日としていた「点検記録アプリ」の納期は、11\"], \"answer\": \"9月28日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-022",
+   "kind": "count",
+   "question": "「点検記録アプリ」の不具合件数を教えてください。",
+   "accept": [
+    "6"
+   ],
+   "found": true,
+   "answer": "12",
+   "correct": false,
+   "seconds": 19.04,
+   "calls": 1,
+   "prompt_tokens": 2959,
+   "evaluated_tokens": 2959,
+   "generated_tokens": 247,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/6 不具合の報告。通知メールが届かないとのこと。\", \"2/18 不具合の報告。一部の権限設定が反映されないとのこと。\", \"2/24 不具合の報告。夜間処理が途中で止まるとのこと。\", \"3/3 不具合の報告。通知メールが届かないとのこと。\", \"3/19 不具合の報告。ログイン画面が表示されないとのこと。\", \"3/26 不具合の報告。ログイン画面が表示されないとのこと。\", \"3/29 不具合の報告。帳票の金額がずれるとのこと。\", \"4/10 不具合の報告。帳票の金額がずれるとのこと。\", \"4/16 不具合の報告。帳票の金額がずれるとのこと。\", \"4/12 不具合の報告。CSVの文字が化けるとのこと。\", \"5/12 不具合の報告。CSVの文字が化けるとのこと。\", \"5/24 不具合の報告。検索結果が二重に出る。\"], \"answer\": \"12\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-023",
+   "kind": "hop",
+   "question": "「点検記録アプリ」の責任者の勤務先オフィスを教えてください。",
+   "accept": [
+    "横浜"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 20.19,
+   "calls": 1,
+   "prompt_tokens": 3069,
+   "evaluated_tokens": 3069,
+   "generated_tokens": 263,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/14 遠藤さん（責任者）は長崎オフィス\", \"4/27 霧島乳業と再調整。11月4日としていた「点検記録アプリ」の納期は、8月\", \"4/27 本日付で青山さんが「採用管理リニューアル」の新しい責任者になった。\", \"4/27 霧島乳業と再調整。11月4日としていた「点検記録アプリ」の納期は、8月\", \"5/4 遠藤さんが横浜オフィスに転勤になった。\", \"5/15 青山さんが長崎オフィスに転勤になった。\", \"5/20 福田さんが長崎オフィスに転勤になった。\", \"5/20 今日から小野さんは盛岡オフィスで働く。\", \"5/24 藤原さんが富山オフィスに転勤になった。\", \"5/29 「点検記録アプリ」の予算が1100万円に増減調整された。\", \"6/2 坂本さんが岡山オフィスに転勤になった。\", \"6/4 今日から中川さんは岡山オフィスで働く。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-024",
+   "kind": "lookup",
+   "question": "「採用管理リニューアル」の依頼主を教えてください。",
+   "accept": [
+    "赤城電設"
+   ],
+   "found": true,
+   "answer": "赤城電設",
+   "correct": true,
+   "seconds": 12.4,
+   "calls": 1,
+   "prompt_tokens": 2914,
+   "evaluated_tokens": 2914,
+   "generated_tokens": 27,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/19 依頼主は赤城電設\"], \"answer\": \"赤城電設\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-025",
+   "kind": "history",
+   "question": "「採用管理リニューアル」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "12月15日"
+   ],
+   "found": true,
+   "answer": "12月15日",
+   "correct": true,
+   "seconds": 13.32,
+   "calls": 1,
+   "prompt_tokens": 3041,
+   "evaluated_tokens": 3041,
+   "generated_tokens": 39,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/19 赤城電設\", \"1/29 12月15日\"], \"answer\": \"12月15日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-026",
+   "kind": "count",
+   "question": "「採用管理リニューアル」では何回不具合がありましたか?",
+   "accept": [
+    "6"
+   ],
+   "found": true,
+   "answer": "10回",
+   "correct": false,
+   "seconds": 15.82,
+   "calls": 1,
+   "prompt_tokens": 2865,
+   "evaluated_tokens": 2865,
+   "generated_tokens": 142,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/10 不具合報告なし\", \"4/16 不具合報告なし\", \"4/25 不具合報告なし\", \"6/2 不具合報告あり\", \"6/7 不具合報告あり\", \"6/21 不具合報告あり\", \"7/10 不具合報告あり\", \"7/11 不具合報告あり\", \"7/13 不具合報告あり\", \"7/21 不具合報告あり\", \"7/22 不具合報告あり\", \"7/23 不具合報告なし\"], \"answer\": \"10回\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-027",
+   "kind": "hop",
+   "question": "「採用管理リニューアル」の責任者の内線番号が知りたいです。",
+   "accept": [
+    "1429"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 19.54,
+   "calls": 1,
+   "prompt_tokens": 3052,
+   "evaluated_tokens": 3052,
+   "generated_tokens": 251,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/10 藤原さんが「車両位置モニター」の新しい責任者になった。\", \"4/11 「請求書自動照合」の責任者を西村さんに変更した。\", \"4/20 「多言語案内板」の責任者を中川さんに変更した。\", \"4/27 本日付で青山さんが「採用管理リニューアル」の新しい責任者になった。\", \"5/27 内線表に追記。1429は青山さん。\", \"6/23 藤原さんの席の内線は6353番。\", \"7/8 本日付で藤原さんが「契約更新リマインダー」の新しい責任者になった。\", \"7/14 「研修動画配信」の責任者を西村さんに変更した。\", \"7/23 「採用管理リニューアル」の納期を11月10日に変えたいと相談したが、赤\",\"\",\"電設に断られた。\", \"8/3 空調の点検で午前中は別フロアで作業。電源の数が足りず延長コードを借りた。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-028",
+   "kind": "current",
+   "question": "「採用管理リニューアル」の納期を確認したいです。いつですか?",
+   "accept": [
+    "12月5日"
+   ],
+   "found": true,
+   "answer": "12月5日",
+   "correct": true,
+   "seconds": 13.07,
+   "calls": 1,
+   "prompt_tokens": 2951,
+   "evaluated_tokens": 2951,
+   "generated_tokens": 49,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/19 12/15\", \"1/29 12/15\", \"4/10 12/5\"], \"answer\": \"12月5日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-029",
+   "kind": "lookup",
+   "question": "「車両位置モニター」はどの会社の仕事ですか?",
+   "accept": [
+    "長良繊維"
+   ],
+   "found": true,
+   "answer": "長良繊維",
+   "correct": true,
+   "seconds": 14.12,
+   "calls": 1,
+   "prompt_tokens": 3070,
+   "evaluated_tokens": 3070,
+   "generated_tokens": 63,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/6 長良繊維の依頼で「車両位置モニター」を始めることになり\", \"4/8 「車両位置モニター」の納期が11月24日から9月3日へ変わった。長良繊維\"], \"answer\": \"長良繊維\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-030",
+   "kind": "history",
+   "question": "「車両位置モニター」の納期は、はじめは何月何日でしたか?",
+   "accept": [
+    "11月24日"
+   ],
+   "found": true,
+   "answer": "11月24日",
+   "correct": true,
+   "seconds": 14.9,
+   "calls": 1,
+   "prompt_tokens": 3191,
+   "evaluated_tokens": 3191,
+   "generated_tokens": 71,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/6 長良繊維の依頼で「車両位置モニター」を始めることになり、太田さんを責任者\", \"1/29 「車両位置モニター」の納期を11月24日とすることで、長良繊維の了解\"], \"answer\": \"11月24日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-031",
+   "kind": "count",
+   "question": "「車両位置モニター」では何回不具合がありましたか?",
+   "accept": [
+    "6"
+   ],
+   "found": true,
+   "answer": "10回",
+   "correct": false,
+   "seconds": 16.45,
+   "calls": 1,
+   "prompt_tokens": 3052,
+   "evaluated_tokens": 3052,
+   "generated_tokens": 136,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/6 不具合報告\", \"2/18 不具合報告\", \"2/24 予算付\", \"2/24 不具合報告\", \"3/3 不具合報告\", \"3/15 不具合報告\", \"3/19 不具合報告\", \"3/26 不具合報告\", \"3/26 不具合報告\", \"3/29 不具合報告\", \"4/10 責任者変更\", \"4/10 不具合報告 (帳票金額ずれる)\"], \"answer\": \"10回\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-032",
+   "kind": "hop",
+   "question": "「車両位置モニター」の現責任者はどこのオフィスの人ですか?",
+   "accept": [
+    "富山"
+   ],
+   "found": true,
+   "answer": "富山オフィス",
+   "correct": true,
+   "seconds": 16.54,
+   "calls": 1,
+   "prompt_tokens": 3115,
+   "evaluated_tokens": 3115,
+   "generated_tokens": 134,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/10 藤原さんが「車両位置モニター」の新しい責任者になった\", \"4/24 藤原さんが富山オフィスに転勤になった\", \"7/8 本日付で藤原さんが「契約更新リマインダー」の新しい責任者になった\", \"7/11 一部の権限設定が反映されないとのこと。藤原さんが直した\", \"7/14 「研修動画配信」の責任者を西村さんに変更した\", \"7/24 三浦さんが「車両位置モニター」の不具合を修正。\"], \"answer\": \"富山オフィス\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-033",
+   "kind": "current",
+   "question": "「車両位置モニター」の納期を確認したいです。いつですか?",
+   "accept": [
+    "12月3日"
+   ],
+   "found": true,
+   "answer": "12月3日",
+   "correct": true,
+   "seconds": 14.47,
+   "calls": 1,
+   "prompt_tokens": 3101,
+   "evaluated_tokens": 3101,
+   "generated_tokens": 63,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/8 9月3日へ変わった\", \"5/11 12月3日に改めた\", \"7/2 9月7日に変えたいと相談したが、長良繊維に断られた\"], \"answer\": \"12月3日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-034",
+   "kind": "none",
+   "question": "「多言語案内板」の予算を教えてください。",
+   "accept": null,
+   "found": true,
+   "answer": "4000万円",
+   "correct": false,
+   "seconds": 13.03,
+   "calls": 1,
+   "prompt_tokens": 3016,
+   "evaluated_tokens": 3016,
+   "generated_tokens": 38,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/24 2700万円\", \"4/19 4000万円\"], \"answer\": \"4000万円\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-035",
+   "kind": "lookup",
+   "question": "「多言語案内板」はどの会社の仕事ですか?",
+   "accept": [
+    "武蔵野出版"
+   ],
+   "found": true,
+   "answer": "武蔵野出版",
+   "correct": true,
+   "seconds": 8.64,
+   "calls": 1,
+   "prompt_tokens": 1849,
+   "evaluated_tokens": 1849,
+   "generated_tokens": 37,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/24 武蔵野出版の依頼で「多言語案内板」を始めることになり\"], \"answer\": \"武蔵野出版\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-036",
+   "kind": "history",
+   "question": "「多言語案内板」の納期、スタート時点ではいつの予定でしたか?",
+   "accept": [
+    "10月26日"
+   ],
+   "found": true,
+   "answer": "10月26日",
+   "correct": true,
+   "seconds": 13.03,
+   "calls": 1,
+   "prompt_tokens": 3080,
+   "evaluated_tokens": 3080,
+   "generated_tokens": 28,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/27 10月26日\"], \"answer\": \"10月26日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-037",
+   "kind": "count",
+   "question": "「多言語案内板」では何回不具合がありましたか?",
+   "accept": [
+    "5"
+   ],
+   "found": false,
+   "answer": "記録にありません",
+   "correct": false,
+   "seconds": 16.73,
+   "calls": 1,
+   "prompt_tokens": 2930,
+   "evaluated_tokens": 2930,
+   "generated_tokens": 171,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/15 ボタンの配置と文言を少し直すことになった\", \"1/24 多言語案内板を始めることになり\", \"3/9 一部の権限設定が反映されない\", \"3/22 11月13日に改めた\", \"4/20 責任者を中川さんに変更した\", \"5/3 8月9日に改めた\", \"7/15 11月14日に変えたいと相談したが、武蔵野出版に断られた\", \"7/16 ボタンの配置と文言を少し直すことになった\", \"7/25 テスト計画を中川さんが説明\", \"7/29 ボタンの配置と文言を少し直すことになった\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-038",
+   "kind": "hop",
+   "question": "「多言語案内板」の責任者の内線番号が知りたいです。",
+   "accept": [
+    "5329"
+   ],
+   "found": true,
+   "answer": "5329",
+   "correct": true,
+   "seconds": 19.27,
+   "calls": 1,
+   "prompt_tokens": 3124,
+   "evaluated_tokens": 3124,
+   "generated_tokens": 223,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"4/20 多言語案内板の責任者を中川さんに変更した。\", \"2/18 内線表に追記。2171は坂本さん。\", \"4/5 内線表に追記。9421は福田さん。\", \"4/10 内線表に追記。9573は太田さん。\", \"5/27 内線表に追記。1429は青山さん。\", \"6/11 内線表に追記。3537是三浦さん。\", \"6/23 藤原さんの席の内線は6353番。\", \"2/9 西村さんの席の内線は8403番。\", \"1/14 遠藤さんの席の内線は8280番。\", \"2/27 中川さんの席の内線は5329番。\"], \"answer\": \"5329\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-039",
+   "kind": "current",
+   "question": "「多言語案内板」はいつ納品することになっていますか?",
+   "accept": [
+    "8月9日"
+   ],
+   "found": true,
+   "answer": "8月9日",
+   "correct": true,
+   "seconds": 13.11,
+   "calls": 1,
+   "prompt_tokens": 2951,
+   "evaluated_tokens": 2951,
+   "generated_tokens": 49,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"1/26 10月26日\", \"3/22 11月13日\", \"5/3 8月9日\"], \"answer\": \"8月9日\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-040",
+   "kind": "none",
+   "question": "「契約更新リマインダー」の予算を教えてください。",
+   "accept": null,
+   "found": false,
+   "answer": "記録にありません",
+   "correct": true,
+   "seconds": 16.73,
+   "calls": 1,
+   "prompt_tokens": 2991,
+   "evaluated_tokens": 2991,
+   "generated_tokens": 163,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/26 契約更新リマインダーに3300万円の予算が付いた。\", \"4/19 再見積もりの結果、車両位置モニターの予算は4000万円になった。\", \"5/29 点検記録アプリの予算が1100万円に増減調整された。\", \"6/14 請求書自動照合の予算が3600万円に増減調整された。\", \"6/15 再見積もりの結果、採用管理リニューアルの予算は1800万円になった。\", \"6/20 再見積もりの結果、工場見学予約サイトの予算は3500万円になった。\"], \"answer\": \"なし\"}"
+   ],
+   "error": null
+  },
+  {
+   "id": "test2-2-041",
+   "kind": "none",
+   "question": "「研修動画配信」の予算はいくらに決まりましたか?",
+   "accept": null,
+   "found": true,
+   "answer": "4000万円",
+   "correct": false,
+   "seconds": 12.85,
+   "calls": 1,
+   "prompt_tokens": 2956,
+   "evaluated_tokens": 2956,
+   "generated_tokens": 38,
+   "trace": null,
+   "replies": [
+    "{\"quotes\": [\"2/26 3300万円\", \"4/19 4000万円\"], \"answer\": \"4000万円\"}"
+   ],
+   "error": null
+  }
+ ]
+}

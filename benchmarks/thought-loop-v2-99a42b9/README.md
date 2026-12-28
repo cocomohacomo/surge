@@ -27,3 +27,11 @@ loop_surge, search, search_quote, full. A set stops after three hours. Only tech
 failures may be repeated. Nothing is changed after seeing results.
 
 llama.cpp b13723 Vulkan build, GTX 1060 6 GB, i7-7700, 30 GB RAM, Ubuntu 26.04.
+
+## Result
+
+`summary-test2.json` is the output of `summarize` over the twelve production files.
+All twelve sets finished without a stop or a repeat. Three rows carry the error
+MODEL_REPLY_TRUNCATED (qwen3.5-2b search test2-1-004 and test2-1-008, full test2-2-004):
+the model kept writing the same numbers until the length limit. That is the model's own
+behaviour, not a technical failure, so they were not repeated and count as not correct.
