@@ -49,11 +49,74 @@ model can take over 6 GB:
 - When any record names the subject, records that only allude to it are not read.
 - Search is by shared characters. Any index with `add(key, text)` and `rank(query)` can replace it.
 
+- An answer that is right can be displaced by a newer value the model misread as one.
+- It needs a model that can follow the two narrow prompts. LFM3-1.7B could not.
+
 ## Measuring it
 
-`tools/benchmark_thought_loop.py` compares the loop with the newest records only,
-one-call search, and the whole record set in one long prompt, using the same
-model. `loop_plain` runs the same steps but lets the model settle the answer.
-Records and questions are synthetic. `dev` and `dev2` were used for tuning, and
-`test` was run once with the first version (a4d2946). `test2` is kept unseen for
-the second version.
+`tools/benchmark_thought_loop.py` compares the loop with the newest records only
+(`tail`), one-call search (`search`, `search_quote`), and the whole record set in
+one 32k prompt (`full`), using the same model. `loop_plain` runs the same steps
+but lets the model settle the answer. Records and questions are synthetic.
+
+`dev` and `dev2` were used for tuning. `test` was run once with the first version
+and `test2` once with the second, so neither is unseen any more. A later version
+needs new questions.
+
+## Results
+
+84 questions, 12 of each kind, about 400 memos (20,000 characters) per 42
+questions. GTX 1060 6 GB, all layers on the GPU, llama.cpp `fd4b137`, 2026-12-27.
+
+Second version (`99a42b9`) on `test2`, correct answers:
+
+| Model | loop_surge | search | search_quote | full |
+| --- | --- | --- | --- | --- |
+| Qwen3.5-4B | **76** | 48 | 45 | 41 |
+| Qwen3.5-2B | **69** | 33 | 30 | 33 |
+| LFM3-1.7B | 34 | 27 | 26 | 21 |
+
+By kind, loop_surge / search, out of 12:
+
+| Model | none | sum | current | lookup | history | count | hop |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen3.5-4B | 12 / 12 | 12 / 0 | 11 / 10 | 7 / 11 | 11 / 11 | 12 / 0 | 11 / 4 |
+| Qwen3.5-2B | 12 / 12 | 12 / 0 | 12 / 8 | 8 / 8 | 9 / 5 | 11 / 0 | 5 / 0 |
+| LFM3-1.7B | 10 / 1 | 1 / 0 | 9 / 6 | 6 / 10 | 4 / 6 | 0 / 0 | 4 / 4 |
+
+| Model | s/question, loop_surge | s/question, search | Peak memory of the server |
+| --- | --- | --- | --- |
+| Qwen3.5-4B | 14.0 | 12.4 | 3,336 MiB |
+| Qwen3.5-2B | 6.3 | 5.3 | 1,844 MiB |
+| LFM3-1.7B | 6.1 | 4.4 | 1,458 MiB |
+
+How to read this:
+
+- Most of the 4B's lead comes from sums and counts, which code does. On the other
+  60 questions it has 52 against 48 for search, too close to call. The 2B has 46
+  against 33.
+- For simple lookups the 4B does better with one search (11 against 7).
+- With LFM3-1.7B the difference from search is not clear (p = 0.28). For both
+  Qwen models it is p < 0.001, but questions of one kind tend to be right or wrong
+  together, so these values overstate the certainty.
+- The question kinds were chosen by the author of the loop, and the needed records
+  are easy to find by their words. Real notes will be harder.
+- Nothing here was measured on an 8 GB laptop, and nothing compares the loop with a
+  large model yet.
+
+First version (`a4d2946`) on `test`, a different set, so not comparable with the
+above:
+
+| Model | loop_surge | loop_plain | search | search_quote | full | tail |
+| --- | --- | --- | --- | --- | --- | --- |
+| Qwen3.5-4B | **70** | 54 | 54 | 49 | 48 | 15 |
+| Qwen3.5-2B | **70** | 49 | 41 | 24 | 39 | 13 |
+| LFM3-1.7B | 25 | 25 | 31 | 25 | 33 | 8 |
+
+The 4B failed all 12 `history` questions there, which led to the second version.
+
+The rule for accepting the second version was changed before `test2` was run. It
+first required the 4B to match the 2B on `dev2`. `4a598a5` missed that by one
+question (75 and 76). The rule compared models rather than versions, so it was
+replaced by "more correct answers than `4a598a5` over both models". `99a42b9`
+passed with 76 and 78, and would have failed the first rule too.

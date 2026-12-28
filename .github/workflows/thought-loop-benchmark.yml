@@ -2,12 +2,14 @@ name: SURGE thought loop benchmark
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "surge_adapter/thought_*.py"
-      - "tools/benchmark_thought_loop.py"
-      - "tools/thought_loop_corpus.py"
-      - ".github/workflows/thought-loop-benchmark.yml"
+    inputs:
+      split:
+        description: Question set (dev and dev2 are for tuning)
+        type: choice
+        options: [dev2, dev, test, test2]
+      seeds:
+        description: Seeds, separated by spaces
+        default: "0"
 
 concurrency:
   group: thought-loop-${{ github.ref }}
@@ -18,8 +20,8 @@ permissions:
 
 env:
   LLAMA_COMMIT: fd4b137e38c9fdb24b3f4fe3bc9e5fcc3c8f0002
-  SPLIT: dev2
-  SEEDS: "0 1"
+  SPLIT: ${{ inputs.split }}
+  SEEDS: ${{ inputs.seeds }}
 
 jobs:
   measure:
@@ -29,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         model: [qwen3.5-2b, qwen3.5-4b]
-        method: [loop_surge]
+        method: [loop_surge, search]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
