@@ -222,24 +222,26 @@ def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLIS
 TYPE_NAMES = {0: "f32", 1: "f16", 8: "q8_0", 12: "q4_K", 13: "q5_K", 14: "q6_K", 23: "iq4_xs"}
 
 
-def pack_rows(source_path: str | Path, target_path: str | Path, llama_quantize: str, kind: str = "q4_K") -> None:
-    """Store the rows of the tokens in fewer bits, with llama.cpp's llama-quantize. Every other weight
-    is named with the type it already has, because the tool would otherwise choose new ones."""
+def pack(source_path: str | Path, target_path: str | Path, llama_quantize: str, only_rows: bool = False) -> None:
+    """Store the rows of the tokens, and other weights kept in 5 or 6 bits, in 4 bits with llama.cpp's
+    llama-quantize. Every weight is named with its type, because the tool would otherwise choose new ones."""
     with open(source_path, "rb") as source:
         before = {t["name"]: t["type"] for t in read_header(source)[1]}
+    wanted = {name: 12 if name in TOKEN_ROWS or number in (13, 14) and not only_rows else number
+              for name, number in before.items()}
     with tempfile.TemporaryDirectory() as folder:
         types = Path(folder) / "types.txt"
-        types.write_text("\n".join(f"^{re.escape(name)}$={TYPE_NAMES[number]}" for name, number in before.items()
+        types.write_text("\n".join(f"^{re.escape(name)}$={TYPE_NAMES[number]}" for name, number in wanted.items()
                                    if name not in TOKEN_ROWS and number > 1) + "\n")
-        subprocess.run([llama_quantize, "--allow-requantize", "--token-embedding-type", kind, "--output-tensor-type", kind,
+        rows = TYPE_NAMES[12]
+        subprocess.run([llama_quantize, "--allow-requantize", "--token-embedding-type", rows, "--output-tensor-type", rows,
                         "--tensor-type-file", str(types), str(source_path), str(target_path), "IQ4_XS"],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with open(target_path, "rb") as target:
         after = {t["name"]: t["type"] for t in read_header(target)[1]}
-    changed = {name for name in before if after.get(name) != before[name]}
-    if not changed <= set(TOKEN_ROWS) or after.keys() != before.keys():
+    if after != wanted:
         Path(target_path).unlink()
-        raise ValueError(f"GGUF_OTHER_WEIGHTS_CHANGED: {sorted(changed)[:5]}")
+        raise ValueError("GGUF_UNEXPECTED_TYPES")
 
 
 def main() -> None:
@@ -247,14 +249,14 @@ def main() -> None:
     parser.add_argument("source")
     parser.add_argument("target")
     parser.add_argument("--english", type=int, default=ENGLISH_TOKENS, help="英語の語彙を番号の小さい順にどこまで残すか")
-    parser.add_argument("--llama-quantize", help="llama.cpp の llama-quantize の場所。指定すると語彙の重みを4ビットにする")
+    parser.add_argument("--llama-quantize", help="llama.cpp の llama-quantize の場所。指定すると5〜6ビットの重みを4ビットにする")
     args = parser.parse_args()
     if Path(args.source).resolve() == Path(args.target).resolve():
         parser.error("元のファイルとは別の名前を指定してください。")
     result = trim(args.source, args.target, args.english)
     if args.llama_quantize:
         packed = args.target + ".packed"
-        pack_rows(args.target, packed, args.llama_quantize)
+        pack(args.target, packed, args.llama_quantize)
         os.replace(packed, args.target)
         result["bytes_after"] = os.path.getsize(args.target)
     print(f"語彙 {result['tokens_before']:,} → {result['tokens_after']:,}、"

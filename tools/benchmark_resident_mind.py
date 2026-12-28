@@ -121,7 +121,7 @@ def run(model_path, setting, split, seeds, idle, output, questions=None):
 
         def watch():
             nonlocal peak, both
-            while not done.wait(0.2):
+            while not done.wait(0.05):
                 now = resident_mib(server.pid)
                 peak = max(peak, now, key=lambda m: m["total"])
                 if mind is not None and mind.poll() is None:
@@ -174,7 +174,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", help="GGUF file")
     parser.add_argument("output")
-    parser.add_argument("--setting", choices=SETTINGS, default="small_all")
+    parser.add_argument("--setting", choices=SETTINGS, default="under_1gb")
     parser.add_argument("--split", choices=("dev", "test", "dev2", "test2", "test3"), default="dev2")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0])
     parser.add_argument("--questions", type=int, help="ask only the first so many of each seed")
