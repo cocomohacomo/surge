@@ -65,7 +65,31 @@ llama-server -m small.gguf -c 2048 -np 1 --jinja --cache-ram 0 --ctx-checkpoints
 
 ## Results
 
-Being measured.
+84 questions not used for tuning (`test3`, about 400 records each half), GitHub runners,
+4 threads, no GPU. "Before" is the loop this started from (99a42b9) on the same trimmed model.
+
+| Qwen3.5-2B, trimmed | Right before | Right now | Wrong answers | Peak memory, server + Python |
+| --- | --- | --- | --- | --- |
+| IQ4_XS | 69 | **78** | 12 → 5 | 963 + 55 = **1,018 MiB** |
+| Q4_K_M | 68 | **80** | 10 → 3 | 1,064 + 44 = 1,108 MiB |
+
+The rest were answered "not in the records". Most of the gain is in questions that go
+through somebody unnamed (IQ4_XS 6 → 8 of 12, Q4_K_M 3 → 9) and in looking up a
+company (8 → 12 and 7 → 12).
+
+The same questions one after another with 90 seconds of idle time after each, IQ4_XS:
+
+| | Without idle time | With idle time |
+| --- | --- | --- |
+| Right | 78 | 77 |
+| Median time to answer | 11.7 s and 13.7 s | 3.9 s and 4.1 s |
+| Prepared when asked | 0 | 48 (47 right) |
+
+(One figure per half, because the halves ran on different machines.) Of the 48,
+28 were worded exactly as expected and took no model call. The other 20 took about 4 seconds to
+recognize. People repeat their wording less than these questions do, so expect
+fewer of the former.
+
 
 ## What did not help
 
