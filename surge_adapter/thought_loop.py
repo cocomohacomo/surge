@@ -407,12 +407,14 @@ class ThoughtLoop:
                 misses += 1
                 if not single and misses >= self.patience:
                     break
-        return self._settle(step, findings, wanted) if single else findings
+        mixable = form not in ("日時", "金額", "番号")
+        return self._settle(step, findings, wanted) if single and mixable else findings
 
     def _settle(self, step: dict[str, Any], findings: list[dict[str, str]], wanted: str) -> list[dict[str, str]]:
         """When records disagree, the one that decides must really be about what is asked: who fixed
         something is not who is in charge of it. One that uses the very word is trusted, and so is one
-        that mentions another of the values, as a change does."""
+        that mentions another of the values, as a change does. Not for dates and amounts: small models
+        rarely confuse those and turn down good records."""
         if not wanted or len({normalize(f["value"]) for f in findings}) < 2:
             return findings
         ordered = sorted(findings, key=lambda f: f["record"], reverse=step["pick"] == LATEST)

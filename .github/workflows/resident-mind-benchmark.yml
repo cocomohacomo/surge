@@ -55,3 +55,4 @@ jobs:
           else
             python tools/benchmark_resident_mind.py "$RUNNER_TEMP/trimmed.gguf" /tmp/out.json --split ${{ matrix.split }} --seeds ${{ matrix.seed }} --idle ${{ matrix.idle }}
           fi
+# checked again after the last change
