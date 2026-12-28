@@ -92,6 +92,12 @@ class ThoughtLoopTests(unittest.TestCase):
             result = ThoughtLoop(ScriptedModel(cues=LEAD, **path), memory).run(words)
             self.assertEqual(result["answer"], "佐藤さん", words)
 
+    def test_a_record_of_a_change_needs_no_check(self):
+        _, memory = self.open([{"date": "2026-04-01", "text": "「倉庫」、佐藤さんから田中さんへ。"}])
+        model = ScriptedModel(cues={"佐藤さんから": "田中さん", **LEAD})
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者は?")["answer"], "田中さん")
+        self.assertEqual(model.seen(CONFIRM), [])
+
     def test_a_date_is_not_a_company_or_a_place(self):
         for value, fits in (("9月12日", False), ("3万円", False), ("青葉商事", True), ("3号館", True), ("四日市", True)):
             self.assertEqual(bool(FORMS["会社"].fullmatch(value)), fits, value)

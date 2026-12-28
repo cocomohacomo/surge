@@ -143,8 +143,10 @@ CONFIRM = Prompt(
     shape(answer={"enum": ["はい", "いいえ"]}), 20)
 
 REPHRASE = Prompt(
-    "質問の中の言葉を、業務メモに出てきそうな別の言葉に言い換えます。意味が同じ言葉だけを、3つまで挙げます。",
-    (("質問: 図書室の本を納めている業者はどこですか?\n言葉: 業者", {"words": ["購入先", "仕入先", "書店"]}),
+    "質問の中の言葉を、業務メモに出てきそうな別の言葉に言い換えます。意味が同じ言葉だけを、3つまで挙げます。"
+    "「会社」「人」のように種類しか言わない言葉は、質問での役割を表す言葉にします。",
+    (("質問: 講演会はどの団体の企画ですか?\n言葉: 団体", {"words": ["主催者", "企画元", "依頼元"]}),
+     ("質問: 図書室の本を納めている業者はどこですか?\n言葉: 業者", {"words": ["購入先", "仕入先", "書店"]}),
      ("質問: 合唱部を引っ張っているのは誰ですか?\n言葉: 引っ張っている人", {"words": ["部長", "代表", "リーダー"]}),
      ("質問: 発表会はいつ開かれますか?\n言葉: 開かれる日", {"words": ["開催日", "日程", "本番の日"]})),
     shape(words={"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 20}}), 60)
@@ -409,13 +411,15 @@ class ThoughtLoop:
 
     def _settle(self, step: dict[str, Any], findings: list[dict[str, str]], wanted: str) -> list[dict[str, str]]:
         """When records disagree, the one that decides must really be about what is asked: who fixed
-        something is not who is in charge of it. One that uses the very word is trusted."""
+        something is not who is in charge of it. One that uses the very word is trusted, and so is one
+        that mentions another of the values, as a change does."""
         if not wanted or len({normalize(f["value"]) for f in findings}) < 2:
             return findings
         ordered = sorted(findings, key=lambda f: f["record"], reverse=step["pick"] == LATEST)
         for passed, finding in enumerate(ordered):
             text = self.memory.records[finding["record"]]["text"]
-            if normalize(wanted) in normalize(text) or self.model.complete(
+            known = {normalize(wanted), *(normalize(f["value"]) for f in findings)} - {normalize(finding["value"])}
+            if any(word in normalize(text) for word in known) or self.model.complete(
                     CONFIRM, f"内容: {shown(step['about'])}の{wanted}は{finding['value']}\nメモ: {text}")["answer"] == "はい":
                 return ordered[passed:]
         return findings  # none is; the reading stands
