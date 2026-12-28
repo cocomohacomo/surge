@@ -125,7 +125,7 @@ def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS,
         # Replies are JSON. Without tokens such as '{"' the model lays them out differently, and answers worse.
         if text.strip() in REPLY_WORDS or re.fullmatch(r'[\[\]{}":, \n]+', text):
             return True
-        if text.isupper() and text.isalpha() and len(text) < 5:  # CSV, PDF
+        if text.isupper() and text.isalpha() and len(text) < 5:  # abbreviations
             return number < 2 * ENGLISH_TOKENS
         return number < english or number < ENGLISH_TOKENS and not re.search("[A-Za-z0-9]", text)
     if re.search("[\u0370-\u052f]", text) and len(text) > 1:  # Greek and Cyrillic words
