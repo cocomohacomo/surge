@@ -15,7 +15,6 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from jsonschema import Draft202012Validator, FormatChecker
 from surge_adapter._paths import schema_path
 
 
@@ -120,6 +119,7 @@ class ProjectionBatchAdapter:
 
     def __init__(self, schema_file: str | pathlib.Path = SCHEMA_PATH):
         schema = json.loads(pathlib.Path(schema_file).read_text(encoding="utf-8"))
+        from jsonschema import Draft202012Validator, FormatChecker  # 6 MiB that memory alone never needs
         Draft202012Validator.check_schema(schema)
         self._validator = Draft202012Validator(schema, format_checker=FormatChecker())
 

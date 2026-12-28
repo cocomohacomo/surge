@@ -172,6 +172,14 @@ class ThoughtMemory:
                            "current": claim["claim_status"] == "ACTIVE"})
         return result
 
+    # --- kept between questions ----------------------------------------------
+
+    def kept(self, prefix: str) -> list[dict[str, Any]]:
+        return [json.loads(item["content"]) for item in self._nodes(prefix, "EVIDENCE")]
+
+    def keep(self, key: str, value: dict[str, Any]) -> None:
+        self._commit(key, [{"id": key, "kind": "EVIDENCE", "content": json.dumps(value, ensure_ascii=False)}])
+
     # --- final answer --------------------------------------------------------
 
     def answer(self, run: str) -> dict[str, Any] | None:
