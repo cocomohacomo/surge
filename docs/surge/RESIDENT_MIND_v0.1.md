@@ -63,3 +63,38 @@ longer be read or written.
 llama-server -m small.gguf -c 2048 -np 1 --jinja --cache-ram 0 --ctx-checkpoints 2 --no-repack -b 128 -ub 128
 ```
 
+## Results
+
+Being measured.
+
+## What did not help
+
+All on tuning questions with the 2B model.
+
+- **Settling every fact in advance** (read all records, note who, what and which
+  value, then answer from the notes): 34 of 42 against 37 without, and 79 minutes for 398 records.
+- **Adding such notes to the records** while answering, or using them only when nothing was
+  found: at best one more right answer of 42, at worst seven fewer. The model invents dates and mixes up subjects
+  when it chooses what to write down.
+- **Checking dates and amounts** when records disagree: the model turns down good records.
+- **Smaller models.** Before the changes to the loop, with 84 questions, Qwen3.5-2B
+  IQ4_XS (trimmed) had 68 right. Under 1 GiB, Ternary-Bonsai-2-2B had 55, Qwen3.5-0.8B
+  52 (Q8) and 38 (Q4, trimmed), LFM2.5-1.2B-JP 50.
+- **Fewer checkpoints** in llama-server save about 38 MiB and take about 2.5 times as long.
+
+## Limits
+
+- All records and questions are synthetic, and written by the same author as the loop.
+- Idle time makes answers quicker, not better. What improves them is the second look.
+- Interests carry over only between subjects written in 「」 or people with さん, 様 or 氏,
+  and only for questions about one of them.
+- Thoughts and their steps are kept in the journal, which grows with them. Nothing is removed yet.
+- Not measured on a laptop: battery, heat, Windows working set.
+- 1 GiB is 1,024 MiB. The total is slightly over one decimal gigabyte.
+
+## Measuring it
+
+`tools/benchmark_resident_mind.py model.gguf out.json --split dev2 --idle 90` asks
+the same questions with and without idle time in between and samples memory.
+`tools/measure_server_memory.py` compares server settings. `dev2` and `test2` were used
+for tuning. `test3` (`tools/resident_corpus.py`) was run once, after the last change.
