@@ -1,3 +1,4 @@
+import http.server
 import json
 import pathlib
 import sys
@@ -11,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from surge_adapter.prepared_thoughts import PreparedLoop  # noqa: E402
-from surge_adapter.resident_mind import InterruptibleChatModel, ResidentMind  # noqa: E402
+from surge_adapter.resident_mind import Interrupted, InterruptibleChatModel, ResidentMind  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import HAPPENED, KIND, READ, REPHRASE  # noqa: E402
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
@@ -113,6 +114,30 @@ class PreparedLoopTests(Folder):
         loop.memory.add_records([CHANGE])
         answer = loop.run("「店舗」の責任者は?")
         self.assertEqual((answer["answer"], answer["reused"]), ("佐藤さん", False))
+
+    def test_a_call_is_broken_off_while_the_server_computes(self):
+        released = threading.Event()
+
+        class Slow(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                released.wait(10)
+
+            def log_message(self, *_):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(released.set)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        model = InterruptibleChatModel(f"http://127.0.0.1:{server.server_port}")
+        for _ in range(2):  # the second time shows that nothing is left over from the first
+            model.begin_idle()
+            started = time.monotonic()
+            threading.Timer(0.3, model.interrupt).start()
+            with self.assertRaises(Interrupted):
+                model.complete(KIND, "質問: ?")
+            model.end_idle()
+            self.assertTrue(0.25 < time.monotonic() - started < 2)
 
     def test_an_interrupted_thought_goes_on_where_it_stopped(self):
         _, loop = self.open(Model())

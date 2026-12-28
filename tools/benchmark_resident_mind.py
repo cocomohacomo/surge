@@ -36,7 +36,7 @@ from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
 
-SWITCHES = 8
+SWITCHES = 10
 
 
 def answer(loop, case):

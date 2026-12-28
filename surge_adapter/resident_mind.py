@@ -10,6 +10,8 @@ from __future__ import annotations
 import http.client
 import json
 import queue
+import select
+import socket
 import sys
 import threading
 import time
@@ -44,11 +46,16 @@ class InterruptibleChatModel(LocalChatModel):
     def __post_init__(self) -> None:
         self.idle = False
         self._lock = threading.Lock()
-        self._connection: http.client.HTTPConnection | None = None
         self._stopped = False
+        # Waiting on a second socket works everywhere. Shutting the connection down from
+        # another thread does not wake a waiting thread on Windows.
+        self._wake, self._waker = socket.socketpair()
+        self._wake.setblocking(False)
 
     def begin_idle(self) -> None:
         with self._lock:
+            if self._stopped:
+                self._wake.recv(1)
             self.idle, self._stopped = True, False
 
     def end_idle(self) -> None:
@@ -57,33 +64,23 @@ class InterruptibleChatModel(LocalChatModel):
 
     def interrupt(self) -> None:
         with self._lock:
-            self._stopped = True
-            if self.idle and self._connection is not None and self._connection.sock is not None:
-                try:
-                    self._connection.sock.shutdown(2)
-                except OSError:
-                    pass  # already closed
+            if self.idle and not self._stopped:
+                self._stopped = True
+                self._waker.send(b"!")
 
     def _post(self, body: bytes) -> dict[str, Any]:
         address = urllib.parse.urlsplit(self.base_url)
         connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=self.timeout)
         try:
-            connection.connect()
-            with self._lock:
-                if self.idle and self._stopped:
-                    raise Interrupted
-                self._connection = connection
             connection.request("POST", address.path.rstrip("/") + "/v1/chat/completions", body,
                                {"Content-Type": "application/json"})
+            if self.idle:
+                ready, _, _ = select.select([connection.sock, self._wake], [], [], self.timeout)
+                if self._wake in ready:
+                    raise Interrupted
             response = connection.getresponse()
             content = response.read()
-        except (OSError, http.client.HTTPException) as exc:
-            if self.idle and self._stopped:
-                raise Interrupted from exc
-            raise
         finally:
-            with self._lock:
-                self._connection = None
             connection.close()
         if response.status != 200:
             raise ConnectionError(f"{response.status} {content[:300].decode('utf-8', 'replace')}")
