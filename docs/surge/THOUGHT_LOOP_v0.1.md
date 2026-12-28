@@ -66,7 +66,7 @@ needs new questions.
 ## Results
 
 84 questions, 12 of each kind, about 400 memos (20,000 characters) per 42
-questions. GTX 1060 6 GB, all layers on the GPU, llama.cpp `fd4b137`, 2026-12-27.
+questions. GTX 1060 6 GB, all layers on the GPU, llama.cpp b13723 (Vulkan), 2026-12-27.
 
 Second version (`99a42b9`) on `test2`, correct answers:
 
@@ -91,7 +91,7 @@ By kind, loop_surge / search, out of 12:
 | LFM3-1.7B | 6.1 | 4.4 | 1,458 MiB |
 
 Without the GPU the wait is much longer. The same version on the 42 `dev`
-questions, i7-7700, 4 threads, Ubuntu:
+questions, i7-7700, 4 threads, Ubuntu, llama.cpp b13723:
 
 | Model | Method | Median s/question | Slowest | Peak memory of the server |
 | --- | --- | --- | --- | --- |
