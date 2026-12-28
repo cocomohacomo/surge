@@ -61,30 +61,48 @@ llama-server -m small.gguf -c 2048 -np 1 --jinja --cache-ram 0 --ctx-checkpoints
 
 The first command takes tokens out of a GGUF file: other languages, Chinese words that are
 not Japanese (`--japanese`, looked up in the janome dictionary) and all but the most common
-English. The remaining weights are unchanged. @TOKENS@ of the 248,320 tokens of Qwen3.5-2B stay and
-the file shrinks from 1,173 to @MB@ MB. A word whose token is gone is still read and written,
-in smaller pieces. Of 938 prompts, records and questions, @SPLIT@ are split differently.
-Without `--english` and `--japanese` more is kept: 55,360 tokens, about 60 MiB.
+English. The remaining weights are unchanged. 25,989 of the 248,320 tokens of Qwen3.5-2B stay and
+the file shrinks from 1,173 to 790 MB. A word whose token is gone is still read and written,
+in smaller pieces. Of 938 prompts, records and questions, 16 are split
+differently, all because of "CSV".
+Without `--english` and `--japanese` more is kept: about 56,000 tokens, 61 MiB more in use.
 
 Where the memory goes, server and Python together (Linux):
 
 | | First version | Now |
 | --- | --- | --- |
-| Weights in use, server program | about 821 | @FILE@ |
-| Cache, checkpoints, work space | 142 | @OTHER@ |
-| Python with SURGE Core | 55 | @PY@ |
-| **Total** | **1,018 MiB** | **@TOTAL@ MiB** |
+| Weights in use, server program | about 821 | 773 |
+| Cache, checkpoints, work space | 142 | 128 |
+| Python with SURGE Core | 55 | 34 |
+| **Total** | **1,018 MiB** | **936 MiB** |
 
 One decimal gigabyte is 954 MiB. Of the 55 MiB of Python, 20 were the benchmark's own notes.
 
 ## Results
 
-@RESULTS@
+### Smaller, with the same answers
+
+Qwen3.5-2B IQ4_XS, 84 synthetic questions per set, without idle time, GitHub runners, 4 threads, no GPU:
+
+| Right answers | First version | Now |
+| --- | --- | --- |
+| `dev2` (tuning) | 81 | 81 |
+| `test2` (tuning) | 79 | 82 |
+| `test3` | 78 | 75 |
+| **Total of 252** | **238** | **238** |
+| Peak memory, server + Python | 996 to 1,018 MiB | **936 MiB** |
+
+The kind of processor alone changes a few answers, and the two columns ran on different ones. The first half of
+`test3` with both vocabularies on one machine: 40 before and 39 now, on each of two kinds (EPYC 9V45
+and 9V74). The second half had 38 before (9V45) and 36 now (7763) and was not compared on one machine.
+
+On a Windows runner, 12 of 12 with and without idle time, server at most 892 MiB and Python 31 MiB.
+A question that arrives during a thought takes over within 0.01 s on both systems.
 
 ### Before and after the change to the loop
 
-Measured once, with the first version (1,018 MiB) and before anybody had seen the questions. 84 questions not used for tuning (`test3`, about 400 records each half), GitHub runners,
-4 threads, no GPU. "Before" is the loop this started from (99a42b9) on the same trimmed model.
+Measured once with the first version, before the questions had been used for anything: `test3`, 84 questions,
+about 400 records each half. "Before" is the loop this started from (99a42b9) on the same trimmed model.
 
 | Qwen3.5-2B, trimmed | Right before | Right now | Wrong answers | Peak memory, server + Python |
 | --- | --- | --- | --- | --- |
@@ -123,7 +141,9 @@ All on tuning questions with the 2B model.
   52 (Q8) and 38 (Q4, trimmed), LFM2.5-1.2B-JP 50.
 - **Weights in four bits.** Storing the token rows that way saved about 45 MiB, and answers to
   counting questions fell from 23 to 9 of 24.
-- **The cache in 8 bits** (`-ctk q8_0 -ctv q8_0`) saves 9 MiB, and `test3` fell from 78 to 72 of 84.
+- **The cache in 8 bits** (`-ctk q8_0 -ctv q8_0`) saves only 9 MiB. It is off, because the total fits without it.
+- **Dropping more tokens.** An earlier `--japanese` also dropped words such as 万円 and 一般. On the same
+  kind of processor the first half of `test3` fell to 36 of 42. With them back it is 39.
 - **Dropping tokens such as `{"`.** The model then lays out its JSON replies differently and answers worse.
   They are always kept.
 - **Fewer checkpoints** in llama-server save about 38 MiB and take about 2.5 times as long.
