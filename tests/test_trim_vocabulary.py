@@ -3,7 +3,6 @@ import struct
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -145,24 +144,14 @@ class TrimVocabularyTests(unittest.TestCase):
         self.assertFalse(target.exists())
 
 
-    def test_packing_accepts_only_the_types_it_asked_for(self):
+    def test_kanji_words_are_kept_only_when_they_are_japanese(self):
         tokens, types, merges = vocabulary()
-        with tempfile.TemporaryDirectory() as folder:
-            source, target = pathlib.Path(folder, "a.gguf"), pathlib.Path(folder, "b.gguf")
-
-            def quantize(command, **_):
-                self.assertIn("--allow-requantize", command)
-                write_model(command[-2], tokens, types, merges, row_type=made, width=256)
-            write_model(source, tokens, types, merges, row_type=14, width=256)
-            with mock.patch.object(tv.subprocess, "run", quantize):
-                made = 12
-                tv.pack(source, target, "llama-quantize")
-                with open(target, "rb") as stream:
-                    self.assertEqual({t["name"]: t["type"] for t in tv.read_header(stream)[1]}["token_embd.weight"], 12)
-                made = 13  # the tool chose something else
-                with self.assertRaisesRegex(ValueError, "UNEXPECTED_TYPES"):
-                    tv.pack(source, target, "llama-quantize")
-                self.assertFalse(target.exists())
+        kept = {tokens[n] for n in tv.choose(tokens, types, merges, is_word=lambda text: False)}
+        self.assertTrue({spell("納"), spell("の納期")} <= kept)  # and whatever builds "の納期"
+        self.assertTrue(tv.is_wanted(300, spell("納期"), is_word=lambda text: True))
+        self.assertFalse(tv.is_wanted(300, spell("公司"), is_word=lambda text: False))
+        self.assertTrue(tv.is_wanted(300, spell("の公司"), is_word=lambda text: False))
+        self.assertTrue(tv.is_wanted(300, spell("司"), is_word=lambda text: False))
 
 
 if __name__ == "__main__":

@@ -14,9 +14,7 @@ import argparse
 import os
 import re
 import struct
-import subprocess
-import tempfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -95,7 +93,21 @@ def _byte_letters() -> dict[str, int]:
 LETTERS = _byte_letters()
 
 
-def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS) -> bool:
+def japanese_words() -> Callable[[str], bool]:
+    """Tells Japanese words written in kanji from Chinese ones, which make up most of such tokens."""
+    from janome.tokenizer import Tokenizer  # only needed while a model is being made smaller
+    dictionary = Tokenizer()
+
+    def is_word(text: str) -> bool:
+        rest = text.lstrip("第各新全約同本一二三四五六七八九十")
+        parts = list(dictionary.tokenize(rest)) if rest else []
+        return not parts or all(p.node_type != "UNKNOWN" for p in parts) and (
+            len(parts) == 1 or len(parts[0].surface) > 1 and sum(len(p.surface) == 1 for p in parts) < 2)
+    return is_word
+
+
+def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS,
+              is_word: Callable[[str], bool] | None = None) -> bool:
     """Parts of characters, Japanese text, and common English."""
     try:
         text = bytes(LETTERS[c] for c in token).decode("utf-8")
@@ -109,10 +121,11 @@ def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS) -> bool:
         text.encode("cp932")  # what Japanese Windows can write
     except UnicodeEncodeError:
         return False
-    return True
+    return is_word is None or re.fullmatch("[一-龠々]{2,}", text) is None or is_word(text)
 
 
-def choose(tokens: list[str], types: list[int], merges: list[str], english: int = ENGLISH_TOKENS) -> list[int]:
+def choose(tokens: list[str], types: list[int], merges: list[str], english: int = ENGLISH_TOKENS,
+           is_word: Callable[[str], bool] | None = None) -> list[int]:
     """Numbers of the tokens to keep: special ones, wanted ones, and every step that builds them."""
     number = {token: n for n, token in enumerate(tokens)}
     built_from = {}
@@ -120,7 +133,7 @@ def choose(tokens: list[str], types: list[int], merges: list[str], english: int 
         left, right = merge.split(" ")
         built_from.setdefault(left + right, []).append((left, right))
     keep = {n for n, (token, kind) in enumerate(zip(tokens, types))
-            if kind not in (NORMAL, UNUSED) or kind == NORMAL and (len(token) == 1 or is_wanted(n, token, english))}
+            if kind not in (NORMAL, UNUSED) or kind == NORMAL and (len(token) == 1 or is_wanted(n, token, english, is_word))}
     todo = [tokens[n] for n in keep if types[n] == NORMAL]
     while todo:
         for pair in built_from.get(todo.pop(), ()):
@@ -153,7 +166,8 @@ def _runs(numbers: Iterable[int]) -> list[list[int]]:
     return runs
 
 
-def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLISH_TOKENS) -> dict[str, int]:
+def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLISH_TOKENS,
+         is_word: Callable[[str], bool] | None = None) -> dict[str, int]:
     """Write the smaller model. Returns token counts and file sizes before and after."""
     with open(source_path, "rb") as source:
         values, tensors, start = read_header(source)
@@ -162,7 +176,7 @@ def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLIS
         tokens = [t.decode() for t in values["tokenizer.ggml.tokens"][1][1]]
         types = values["tokenizer.ggml.token_type"][1][1]
         merges = [m.decode() for m in values["tokenizer.ggml.merges"][1][1]]
-        keep = choose(tokens, types, merges, english)
+        keep = choose(tokens, types, merges, english, is_word)
         renumbered = {old: new for new, old in enumerate(keep)}
         kept = {tokens[n] for n in keep}
 
@@ -219,46 +233,17 @@ def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLIS
             "bytes_before": os.path.getsize(source_path), "bytes_after": os.path.getsize(target_path)}
 
 
-TYPE_NAMES = {0: "f32", 1: "f16", 8: "q8_0", 12: "q4_K", 13: "q5_K", 14: "q6_K", 23: "iq4_xs"}
-
-
-def pack(source_path: str | Path, target_path: str | Path, llama_quantize: str, only_rows: bool = False) -> None:
-    """Store the rows of the tokens, and other weights kept in 5 or 6 bits, in 4 bits with llama.cpp's
-    llama-quantize. Every weight is named with its type, because the tool would otherwise choose new ones."""
-    with open(source_path, "rb") as source:
-        before = {t["name"]: t["type"] for t in read_header(source)[1]}
-    wanted = {name: 12 if name in TOKEN_ROWS or number in (13, 14) and not only_rows else number
-              for name, number in before.items()}
-    with tempfile.TemporaryDirectory() as folder:
-        types = Path(folder) / "types.txt"
-        types.write_text("\n".join(f"^{re.escape(name)}$={TYPE_NAMES[number]}" for name, number in wanted.items()
-                                   if name not in TOKEN_ROWS and number > 1) + "\n")
-        rows = TYPE_NAMES[12]
-        subprocess.run([llama_quantize, "--allow-requantize", "--token-embedding-type", rows, "--output-tensor-type", rows,
-                        "--tensor-type-file", str(types), str(source_path), str(target_path), "IQ4_XS"],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    with open(target_path, "rb") as target:
-        after = {t["name"]: t["type"] for t in read_header(target)[1]}
-    if after != wanted:
-        Path(target_path).unlink()
-        raise ValueError("GGUF_UNEXPECTED_TYPES")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="日本語と英語で使わない語彙を外して、GGUFモデルを小さくします。")
     parser.add_argument("source")
     parser.add_argument("target")
     parser.add_argument("--english", type=int, default=ENGLISH_TOKENS, help="英語の語彙を番号の小さい順にどこまで残すか")
-    parser.add_argument("--llama-quantize", help="llama.cpp の llama-quantize の場所。指定すると5〜6ビットの重みを4ビットにする")
+    parser.add_argument("--japanese", action="store_true",
+                        help="日本語の辞書にない漢字だけの語 (多くは中国語) も外す。pip install janome が必要")
     args = parser.parse_args()
     if Path(args.source).resolve() == Path(args.target).resolve():
         parser.error("元のファイルとは別の名前を指定してください。")
-    result = trim(args.source, args.target, args.english)
-    if args.llama_quantize:
-        packed = args.target + ".packed"
-        pack(args.target, packed, args.llama_quantize)
-        os.replace(packed, args.target)
-        result["bytes_after"] = os.path.getsize(args.target)
+    result = trim(args.source, args.target, args.english, japanese_words() if args.japanese else None)
     print(f"語彙 {result['tokens_before']:,} → {result['tokens_after']:,}、"
           f"{result['bytes_before'] / 1e6:,.0f} MB → {result['bytes_after'] / 1e6:,.0f} MB")
 
