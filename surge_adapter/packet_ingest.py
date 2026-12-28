@@ -16,7 +16,6 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
-from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCHEMA_PATH = schema_path("surge-v0.9-input.schema.json")
@@ -60,6 +59,7 @@ class RecognitionPacketAdapter:
 
     def __init__(self, schema_path: pathlib.Path | str = SCHEMA_PATH):
         schema = json.loads(pathlib.Path(schema_path).read_text(encoding="utf-8"))
+        from jsonschema import Draft202012Validator, FormatChecker  # 6 MiB that memory alone never needs
         Draft202012Validator.check_schema(schema)
         self._validator = Draft202012Validator(schema, format_checker=FormatChecker())
         self._idempotency: dict[str, str] = {}

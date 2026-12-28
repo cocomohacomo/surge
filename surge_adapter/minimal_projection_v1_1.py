@@ -12,7 +12,6 @@ import json
 import math
 from typing import Any, Collection, Mapping
 
-from jsonschema import Draft202012Validator, FormatChecker
 
 from surge_adapter._paths import schema_path
 
@@ -55,6 +54,7 @@ class MinimalProjectionV11Adapter:
 
     def __init__(self, schema_path: str | Path = SCHEMA_PATH):
         schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
+        from jsonschema import Draft202012Validator, FormatChecker  # 6 MiB that memory alone never needs
         Draft202012Validator.check_schema(schema)
         format_checker = FormatChecker()
         # jsonschema silently skips date-time checks without this dependency.
