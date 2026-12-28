@@ -5,7 +5,7 @@ on:
   push:
     branches: [claude/project-thread-k85owo]
     paths:
-      - "tools/benchmark_resident_mind.py"
+      - "tools/count_vocabulary.py"
 
 concurrency:
   group: resident-mind-${{ github.sha }}
@@ -22,28 +22,14 @@ env:
   MODEL_REPO: unsloth/Qwen3.5-2B-GGUF
 
 jobs:
-  packed:
+  words:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-    strategy:
-      fail-fast: false
-      matrix:
-        split: [dev2, test2, test3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
         with:
           python-version: "3.12"
       - run: |
-          python -m pip install -q -r requirements-dev.txt "huggingface_hub>=1,<2"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release > /dev/null
-          cmake --build build --target surge_core --parallel 4 | tail -1
-          curl -fsSL -o "$RUNNER_TEMP/llama.tgz" "$LLAMA_URL"
-          echo "$LLAMA_SHA256  $RUNNER_TEMP/llama.tgz" | sha256sum -c
-          mkdir "$RUNNER_TEMP/llama" && tar xzf "$RUNNER_TEMP/llama.tgz" -C "$RUNNER_TEMP/llama" --strip-components=1
-          hf download "$MODEL_REPO" Qwen3.5-2B-IQ4_XS.gguf --local-dir "$RUNNER_TEMP/model"
-          sha256sum "$RUNNER_TEMP/model/Qwen3.5-2B-IQ4_XS.gguf"; cat "$RUNNER_TEMP"/model/.cache/huggingface/download/*.metadata
-          export LLAMA_SERVER="$RUNNER_TEMP/llama/llama-server" LD_LIBRARY_PATH="$RUNNER_TEMP/llama"
-          M="$RUNNER_TEMP/model/Qwen3.5-2B-IQ4_XS.gguf"; lscpu | grep "Model name"
-          python -m surge_adapter.trim_vocabulary "$M" "$RUNNER_TEMP/packed.gguf" --english 4000 --llama-quantize "$RUNNER_TEMP/llama/llama-quantize"
-          python tools/benchmark_resident_mind.py "$RUNNER_TEMP/packed.gguf" out.json --split ${{ matrix.split }} --seeds 0 1 --idle 0
+          python -m pip install -q jsonschema janome "huggingface_hub>=1,<2"
+          hf download "$MODEL_REPO" Qwen3.5-2B-IQ4_XS.gguf --local-dir model > /dev/null
+          python tools/count_vocabulary.py model/Qwen3.5-2B-IQ4_XS.gguf
