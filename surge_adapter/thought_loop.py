@@ -11,6 +11,7 @@ import json
 import re
 import unicodedata
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -130,6 +131,13 @@ HAPPENED = Prompt(
       {"answer": "はい"})),
     shape(answer={"enum": ["はい", "いいえ"]}), 20)
 
+REPHRASE = Prompt(
+    "質問の中の言葉を、業務メモに出てきそうな別の言葉に言い換えます。意味が同じ言葉だけを、3つまで挙げます。",
+    (("質問: 図書室の本を納めている業者はどこですか?\n言葉: 業者", {"words": ["購入先", "仕入先", "書店"]}),
+     ("質問: 合唱部を引っ張っているのは誰ですか?\n言葉: 引っ張っている人", {"words": ["部長", "代表", "リーダー"]}),
+     ("質問: 発表会はいつ開かれますか?\n言葉: 開かれる日", {"words": ["開催日", "日程", "本番の日"]})),
+    shape(words={"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 20}}), 60)
+
 # A question without any of these cannot be asking for a number of things ...
 QUANTITY = re.compile("何|いく|数|計|総|全部|足|トータル")
 # ... and these tell a number of times from a total, and a total from one amount.
@@ -138,6 +146,10 @@ TOTAL = re.compile("合|計|総|全部|全て|すべて|足|トータル|今ま�
 # A question without any of these cannot be asking for a list or a course of events.
 LISTING = re.compile("変|経緯|推移|移り|履歴|歴代|流れ|これまで|今まで|一覧|全部|全て|すべて|それぞれ|挙げ|並べ")
 # A single record says what was decided, not that it was the first decision.
+COUNTED = re.compile("(?:が?(?:発生|起き|出)(?:した|た))?の?(?:件数|回数|数)$")
+# Says what an amount or a date is called, not which one is asked for.
+BARE_KIND = re.compile("(?:(?:直近|最新|現在|今)の)?(?:金額|額|日付|日にち)")
+WORD = re.compile("[一-龠々]{2,}|[ァ-ヶー]{2,}")
 WHEN = re.compile("^(?:変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
 
 
@@ -193,6 +205,12 @@ def total(values: list[str]) -> str | None:
     return f"{sum(amounts):.10g}" + "".join(units)
 
 
+def shown(name: str) -> str:
+    """A name as it is written in a question: people as they are, anything else in quotes."""
+    name = name.strip("「」")
+    return name if name.endswith(("さん", "様", "氏")) else f"「{name}」"
+
+
 def one_side(pick: str, value: str) -> str:
     """Of a copied change such as "8月2日から9月1日", keep the side the step asks for."""
     change = re.fullmatch(r"(.*\d.*?)(?:から|ではなく|→)(.*\d.*)", value)
@@ -236,21 +254,66 @@ class ThoughtLoop:
         if plan is None:
             plan = self._plan(question)
             self.memory.add_plan(run, question, plan)
-        done, last, value = iter(self.memory.steps(run)), None, None  # finished before a restart
+        answer = self._work_out(run, question, plan)
+        self.memory.add_answer(run, answer)
+        return {**answer, "run": run, "reused": False}
+
+    def _work_out(self, run: str, question: str, plan: list[dict[str, Any]]) -> dict[str, Any]:
+        """Follow the plan, and think again in other ways when it finds nothing."""
+        done = iter(self.memory.steps(run))  # finished before a restart
+        last, value = self._follow(run, question, plan, done)
+        if value is None and plan[-1]["pick"] in (LATEST, FIRST):
+            for other in self._second_look(question, plan, last["about"]):
+                again, value = self._follow(run, question, other, done)
+                if value is not None:
+                    last = again
+                    break
+        return self._answer(question, last, value)
+
+    def _follow(self, run: str, question: str, plan: list[dict[str, Any]], done: Any
+                ) -> tuple[dict[str, Any], str | None]:
+        """Work through the steps of one plan. Returns the last step and what it found."""
+        first = last = value = None
         for planned in plan:
             if planned["follows"] and value is None:
                 continue  # the step it builds on found nothing
-            if last and not planned["follows"] and self.memory.findings(self.memory.steps(run)[0]["id"]):
+            if last and not planned["follows"] and self.memory.findings(first["id"]):
                 break  # the detour worked, whatever it led to; no fallback
             last = next(done, None) or self.memory.add_step(
                 run, len(self.memory.steps(run)), planned["ask"].replace("＜1＞", value or ""),
                 planned["about"] or value, planned["pick"])
+            first = first or last
             if not last["read"]:  # new, or left open by a crash
-                self.memory.add_findings(last, self._read(question, last, planned["form"]))
+                self.memory.add_findings(last, self._read(question, last, planned["form"], planned["wanted"]))
             value = resolve(last["pick"], self.memory.findings(last["id"]))
-        answer = self._answer(question, last, value)
-        self.memory.add_answer(run, answer)
-        return {**answer, "run": run, "reused": False}
+        return last, value
+
+    def _second_look(self, question: str, plan: list[dict[str, Any]], about: str) -> Iterator[list[dict[str, Any]]]:
+        """Other ways to get at something that was not found: through somebody the question
+        mentions in passing, and under other names. `about` is as far as the plan got."""
+        direct = {**plan[-1], "about": about}
+        wanted, tried = direct["wanted"], {planned["wanted"] for planned in plan}
+        if not wanted:
+            return
+        texts = [text for text in (normalize(r["text"]) for r in self.memory.records.values())
+                 if normalize(about) in text]
+        words = [w for w in dict.fromkeys(WORD.findall(question.replace(about, "")))
+                 if not any(w in t or t in w for t in tried) and any(normalize(w) in text for text in texts)]
+        if about != plan[-1]["about"]:
+            words = []  # the detour was already made
+        for word in words[:2]:
+            yield self._detour(about, word, wanted, direct["pick"], direct["form"])
+        for word in self.model.complete(REPHRASE, f"質問: {question}\n言葉: {wanted}")["words"][:3]:
+            word = word.strip()
+            if word and word != wanted:
+                yield [{**direct, "ask": f"{shown(about)}の{word}は何ですか?", "wanted": word}]
+
+    @staticmethod
+    def _detour(about: str, through: str, wanted: str, pick: str, form: str) -> list[dict[str, Any]]:
+        return [{"ask": f"{shown(about)}の今の{through}は誰ですか?", "about": about, "wanted": through,
+                 "pick": LATEST, "form": "人", "follows": False},
+                {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "wanted": wanted, "pick": pick,
+                 "form": form, "follows": True}]
 
     def _plan(self, question: str) -> list[dict[str, Any]]:
         """Ask the question as it stands, unless it goes through somebody or something unnamed.
@@ -259,29 +322,30 @@ class ThoughtLoop:
         path, quoted = kind["path"], re.findall("「(.+?)」", question)
         if len(quoted) == 1:  # the one name in quotes is where the question starts
             path = next((path[i:] for i, name in enumerate(path[:-1]) if name.strip("「」") == quoted[0]), path)
+            if path[0].strip("「」") != quoted[0] and path[0].strip("「」") in quoted[0]:  # cut into pieces
+                path = [quoted[0], *[name for name in path if name not in quoted[0]]]
+                path += [""] * (2 - len(path))  # what is asked for got lost; the question still says it
         about, *through, wanted = path
         wanted = WHEN.sub("", wanted) or wanted
+        if through and BARE_KIND.fullmatch(wanted):
+            wanted = through.pop()
         pick, form = kind["pick"], kind["form"]
-        if TIMES.search(wanted) or pick == SUM and TIMES.search(question):
+        asked = re.sub("「.+?」", "", question)  # names say nothing about the kind of question
+        if TIMES.search(wanted) or pick == SUM and TIMES.search(asked):
             pick = COUNT
-        if pick == COUNT and not QUANTITY.search(question) or pick == SUM and not TOTAL.search(question):
+        if pick == COUNT and not QUANTITY.search(asked) or pick == SUM and not TOTAL.search(asked):
             pick = LATEST
-        if pick == LIST and not LISTING.search(question):
+        if pick == LIST and not LISTING.search(asked):
             pick = LATEST
         if pick == SUM:
             form = "ほか"  # total() checks amounts itself
-        subject = f"「{about.strip('「」')}」"
-        ask = f"{subject}の{wanted}は何ですか?" if pick == FIRST and not through else question
-        direct = {"ask": ask, "about": about, "pick": pick, "form": form, "follows": False}
+        ask = f"{shown(about)}の{wanted}は何ですか?" if pick == FIRST and not through and wanted else question
+        direct = {"ask": ask, "about": about, "wanted": wanted, "pick": pick, "form": form, "follows": False}
         if not through or pick not in (LATEST, FIRST):
             return [direct]
-        return [{**direct, "ask": f"{subject}の今の{through[0]}は誰ですか?", "pick": LATEST,
-                 "form": "人"},
-                {"ask": f"＜1＞の{wanted}は何ですか?", "about": "", "pick": pick,
-                 "form": form, "follows": True},
-                direct]
+        return [*self._detour(about, through[0], wanted, pick, form), direct]
 
-    def _read(self, question: str, step: dict[str, Any], form: str) -> list[dict[str, str]]:
+    def _read(self, question: str, step: dict[str, Any], form: str, wanted: str) -> list[dict[str, str]]:
         """Read the best-ranked records one at a time; small models mix up records read together."""
         ranked = self.memory.search(step["ask"])
         named = [k for k in ranked if normalize(step["about"]) in normalize(self.memory.records[k]["text"])]
@@ -293,10 +357,10 @@ class ThoughtLoop:
         for _ in range(min(len(ranked), self.max_records if single else self.max_listed)):
             key = ranked.pop(0)
             text = self.memory.records[key]["text"]
-            value = self.model.complete(
-                HAPPENED if counting else READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
             if counting:
-                value = text[:40] if value == "はい" else NONE
+                value = text[:40] if self._happened(step, text, wanted) else NONE
+            else:
+                value = self.model.complete(READ, f"質問: {step['ask']}\nメモ: {text}")["answer"].strip()
             # A value that is not in the record was invented, one from the question is no news,
             # and a person is not a date.
             fits = counting or FORMS[form].fullmatch(unicodedata.normalize("NFKC", value))
@@ -311,6 +375,16 @@ class ThoughtLoop:
                 if not single and misses >= self.patience:
                     break
         return findings
+
+    def _happened(self, step: dict[str, Any], text: str, wanted: str) -> bool:
+        """Whether one record reports what is being counted. When the model and the plain word
+        disagree, the model is asked once more in plain words."""
+        said = self.model.complete(HAPPENED, f"質問: {step['ask']}\nメモ: {text}")["answer"] == "はい"
+        thing = normalize(COUNTED.sub("", wanted))
+        if not thing or said == (thing in normalize(text)):
+            return said
+        ask = f"{shown(step['about'])}の{COUNTED.sub('', wanted)}は何件ありましたか?"
+        return self.model.complete(HAPPENED, f"質問: {ask}\nメモ: {text}")["answer"] == "はい"
 
     def _alike(self, text: str, ranked: list[str]) -> list[str]:
         """Take turns between the ranking for the question and the one for the record that answered

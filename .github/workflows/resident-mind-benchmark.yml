@@ -19,26 +19,22 @@ env:
   LLAMA_URL: https://github.com/ggml-org/llama.cpp/releases/download/b13723/llama-b13723-bin-ubuntu-x64.tar.gz
   LLAMA_SHA256: 4a2064cac615891310966cfe621f3c6a81b22a37536c92b88ea513dd6e9bf54b
   MODEL_REPO: unsloth/Qwen3.5-2B-GGUF
-  MODEL_FILE: Qwen3.5-2B-IQ4_XS.gguf
 
 jobs:
-  note:
+  ask:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
+      fail-fast: false
       matrix:
+        file: [Qwen3.5-2B-IQ4_XS.gguf, Qwen3.5-2B-Q4_K_M.gguf]
         split: [dev2, test2]
-        shard: [0, 1, 2, 3]
-    steps: &setup
+        seed: [0, 1]
+    steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: facts-${{ matrix.split }}-*
-          path: facts
-          merge-multiple: true
       - name: Build SURGE Core, fetch llama.cpp, fetch and trim the model
         run: |
           python -m pip install -q -r requirements-dev.txt "huggingface_hub>=1,<2"
@@ -47,30 +43,10 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/llama.tgz" "$LLAMA_URL"
           echo "$LLAMA_SHA256  $RUNNER_TEMP/llama.tgz" | sha256sum -c
           mkdir "$RUNNER_TEMP/llama" && tar xzf "$RUNNER_TEMP/llama.tgz" -C "$RUNNER_TEMP/llama" --strip-components=1
-          hf download "$MODEL_REPO" "$MODEL_FILE" --local-dir "$RUNNER_TEMP/model"
-          python -m surge_adapter.trim_vocabulary "$RUNNER_TEMP/model/$MODEL_FILE" "$RUNNER_TEMP/trimmed.gguf"
+          hf download "$MODEL_REPO" "${{ matrix.file }}" --local-dir "$RUNNER_TEMP/model"
+          python -m surge_adapter.trim_vocabulary "$RUNNER_TEMP/model/${{ matrix.file }}" "$RUNNER_TEMP/trimmed.gguf"
           lscpu | grep "Model name"
       - name: Measure
         run: |
           export LLAMA_SERVER="$RUNNER_TEMP/llama/llama-server" LD_LIBRARY_PATH="$RUNNER_TEMP/llama"
-          mkdir -p facts
-          if [ -n "${{ matrix.use }}" ]; then
-            python tools/experiment_prepared.py ask "$RUNNER_TEMP/trimmed.gguf" ${{ matrix.split }} "${{ matrix.use }}" rows.json facts/*.json
-          else
-            python tools/experiment_prepared.py note "$RUNNER_TEMP/trimmed.gguf" ${{ matrix.split }} ${{ matrix.shard }}/4 "facts/${{ matrix.split }}-${{ matrix.shard }}.json"
-          fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !matrix.use }}
-        with:
-          name: facts-${{ matrix.split }}-${{ matrix.shard }}
-          path: facts/${{ matrix.split }}-${{ matrix.shard }}.json
-  ask:
-    needs: note
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        split: [dev2, test2]
-        use: [none, gloss, rescue, first+gloss+rescue]
-    steps: *setup
+          python tools/experiment_prepared.py "$RUNNER_TEMP/trimmed.gguf" ${{ matrix.split }} ${{ matrix.seed }}
