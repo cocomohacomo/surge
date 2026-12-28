@@ -90,6 +90,18 @@ By kind, loop_surge / search, out of 12:
 | Qwen3.5-2B | 6.3 | 5.3 | 1,844 MiB |
 | LFM3-1.7B | 6.1 | 4.4 | 1,458 MiB |
 
+Without the GPU the wait is much longer. The same version on the 42 `dev`
+questions, i7-7700, 4 threads, Ubuntu:
+
+| Model | Method | Median s/question | Slowest | Peak memory of the server |
+| --- | --- | --- | --- | --- |
+| Qwen3.5-4B | loop_surge | 78.7 | 136.3 | 3,076 MiB |
+| Qwen3.5-4B | search | 84.3 | 102.4 | 3,081 MiB |
+| Qwen3.5-2B | loop_surge | 31.1 | 56.0 | 1,491 MiB |
+| Qwen3.5-2B | search | 32.8 | 45.7 | 1,532 MiB |
+
+Questions with a detour have a median of 121.2 s with the 4B and 46.7 s with the 2B.
+
 How to read this:
 
 - Most of the 4B's lead comes from sums and counts, which code does. On the other
