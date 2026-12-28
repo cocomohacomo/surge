@@ -5,8 +5,10 @@ spends a large part of its memory on them. The rows that stay are copied bit by
 bit and no other weight changes. Text made only of kept tokens is split exactly
 as before, so the model computes the same scores for them. Anything else, such
 as Korean or Russian, still works but is spelled out in more, smaller tokens.
+Most tokens written in kanji alone are Chinese words. --japanese drops those a
+Japanese dictionary does not know.
 
-    python -m surge_adapter.trim_vocabulary model.gguf smaller.gguf
+    python -m surge_adapter.trim_vocabulary model.gguf smaller.gguf --english 4000 --japanese
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 ENGLISH_TOKENS = 20_000  # tokens are numbered from common to rare; rarer English words are spelled out
+REPLY_WORDS = {"answer", "path", "form", "pick", "words"}  # field names in the replies the thought loop asks for
 NORMAL, UNUSED = 1, 5  # tokenizer.ggml.token_type
 TOKEN_ROWS = ("token_embd.weight", "output.weight")
 # ggml type -> (values per block, bytes per block)
@@ -114,7 +117,9 @@ def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS,
     except (KeyError, UnicodeDecodeError):
         return True
     if text.isascii():
-        return number < english
+        # Replies are JSON. Without tokens such as '{"' the model lays them out differently, and answers worse.
+        return number < english or text.strip() in REPLY_WORDS or number < ENGLISH_TOKENS and re.search(
+            "[A-Za-z0-9]", text) is None
     if re.search("[\u0370-\u052f]", text) and len(text) > 1:  # Greek and Cyrillic words
         return False
     try:

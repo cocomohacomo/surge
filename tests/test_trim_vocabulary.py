@@ -144,6 +144,16 @@ class TrimVocabularyTests(unittest.TestCase):
         self.assertFalse(target.exists())
 
 
+    def test_tokens_of_json_replies_are_kept(self):
+        for number, text, kept in ((4913, '{"', True), (9000, '"], "', True), (9217, "answer", True),
+                                   (9217, "teacher", False), (30_000, "}}}}", False), (300, "the", True)):
+            self.assertEqual(tv.is_wanted(number, spell(text), 4000), kept, text)
+
+    def test_the_replies_of_the_loop_use_only_known_words(self):
+        from surge_adapter import thought_loop
+        prompts = [p for p in vars(thought_loop).values() if isinstance(p, thought_loop.Prompt)]
+        self.assertEqual({name for p in prompts for name in p.schema["properties"]}, tv.REPLY_WORDS)
+
     def test_kanji_words_are_kept_only_when_they_are_japanese(self):
         tokens, types, merges = vocabulary()
         kept = {tokens[n] for n in tv.choose(tokens, types, merges, is_word=lambda text: False)}
