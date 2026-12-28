@@ -99,7 +99,7 @@ class ThoughtLoopTests(unittest.TestCase):
         self.assertEqual(model.seen(CONFIRM), [])
 
     def test_a_date_is_not_a_company_or_a_place(self):
-        for value, fits in (("9月12日", False), ("3万円", False), ("青葉商事", True), ("3号館", True), ("四日市", True)):
+        for value, fits in (("9月12日", False), ("3万円", False), ("5025", False), ("青葉商事", True), ("3号館", True), ("四日市", True)):
             self.assertEqual(bool(FORMS["会社"].fullmatch(value)), fits, value)
             self.assertEqual(bool(FORMS["場所"].fullmatch(value)), fits, value)
 

@@ -59,7 +59,7 @@ ANSWER = Prompt(
     shape(answer=200), 200)
 
 _NUMBER = "[0-9〇一二三四五六七八九十]"
-_NAME = "(?![0-9]+[^、。]{0,12}[月日円]$).*(?<!さん)(?<!様)(?<!氏)"  # neither a date, an amount nor a person
+_NAME = "(?![0-9]+[^、。]{0,12}[月日円]$)(?![0-9-]+番?$).*(?<!さん)(?<!様)(?<!氏)"  # no date, number or person
 # What a value has to look like. Loose on purpose: this only drops obvious mix-ups.
 FORMS = {
     "人": re.compile("[^0-9]+"),
