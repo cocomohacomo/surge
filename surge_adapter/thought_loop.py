@@ -303,7 +303,11 @@ class ThoughtLoop:
             words = []  # the detour was already made
         for word in words[:2]:
             yield self._detour(about, word, wanted, direct["pick"], direct["form"])
-        for word in self.model.complete(REPHRASE, f"質問: {question}\n言葉: {wanted}")["words"][:3]:
+        try:
+            others = self.model.complete(REPHRASE, f"質問: {question}\n言葉: {wanted}")["words"]
+        except ValueError:  # cut off
+            others = []
+        for word in others[:3]:
             word = word.strip()
             if word and word != wanted:
                 yield [{**direct, "ask": f"{shown(about)}の{word}は何ですか?", "wanted": word}]
