@@ -30,6 +30,10 @@ jobs:
         file: [Qwen3.5-2B-IQ4_XS.gguf, Qwen3.5-2B-Q4_K_M.gguf]
         split: [dev2, test2]
         seed: [0, 1]
+        idle: [0]
+        include:
+          - {file: Qwen3.5-2B-IQ4_XS.gguf, split: dev2, seed: 0, idle: 90}
+          - {file: Qwen3.5-2B-IQ4_XS.gguf, split: dev2, seed: 1, idle: 90}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
@@ -49,4 +53,8 @@ jobs:
       - name: Measure
         run: |
           export LLAMA_SERVER="$RUNNER_TEMP/llama/llama-server" LD_LIBRARY_PATH="$RUNNER_TEMP/llama"
-          python tools/experiment_prepared.py "$RUNNER_TEMP/trimmed.gguf" ${{ matrix.split }} ${{ matrix.seed }}
+          if [ ${{ matrix.idle }} = 0 ]; then
+            python tools/experiment_prepared.py "$RUNNER_TEMP/trimmed.gguf" ${{ matrix.split }} ${{ matrix.seed }}
+          else
+            python tools/benchmark_resident_mind.py "$RUNNER_TEMP/trimmed.gguf" /tmp/out.json --split ${{ matrix.split }} --seeds ${{ matrix.seed }} --idle ${{ matrix.idle }}
+          fi

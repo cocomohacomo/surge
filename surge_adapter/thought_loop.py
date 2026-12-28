@@ -59,11 +59,12 @@ ANSWER = Prompt(
     shape(answer=200), 200)
 
 _NUMBER = "[0-9〇一二三四五六七八九十]"
+_NAME = "(?![0-9]+[^、。]{0,12}[月日円]$).*(?<!さん)(?<!様)(?<!氏)"  # neither a date, an amount nor a person
 # What a value has to look like. Loose on purpose: this only drops obvious mix-ups.
 FORMS = {
     "人": re.compile("[^0-9]+"),
-    "会社": re.compile(".*(?<!さん)(?<!様)(?<!氏)"),
-    "場所": re.compile(".*(?<!さん)(?<!様)(?<!氏)"),
+    "会社": re.compile(_NAME),
+    "場所": re.compile(_NAME),
     "日時": re.compile(f".*(?:{_NUMBER} *[年月日時/:-]|曜|旬|月末|週).*"),
     "金額": re.compile(f"(?!.*月).*{_NUMBER}.*"),
     "番号": re.compile(f"(?!.*[月円]).*{_NUMBER}.*"),
@@ -131,6 +132,16 @@ HAPPENED = Prompt(
       {"answer": "はい"})),
     shape(answer={"enum": ["はい", "いいえ"]}), 20)
 
+CONFIRM = Prompt(
+    "メモ1件が、内容の文と同じことを伝えているかを「はい」「いいえ」で答えます。言い方は違ってもかまいません。",
+    (("内容: 合唱部の部長は上野さん\nメモ: 上野さんが合唱部を引っ張っていくことになった。", {"answer": "はい"}),
+     ("内容: 合唱部の部長は石田さん\nメモ: 合唱部の楽譜を石田さんが整理した。", {"answer": "いいえ"}),
+     ("内容: 青木さんの教室は音楽室\nメモ: 青木さんが音楽室へ片付けに行った。", {"answer": "いいえ"}),
+     ("内容: 青木さんの教室は2組\nメモ: 青木さんは今月から2組で授業を受けている。", {"answer": "はい"}),
+     ("内容: 発表会の会場は体育館\nメモ: 発表会は体育館で開くことになった。", {"answer": "はい"}),
+     ("内容: 園芸部の顧問は田村さん\nメモ: 園芸部の花壇に水が出ないと連絡。田村さんが直した。", {"answer": "いいえ"})),
+    shape(answer={"enum": ["はい", "いいえ"]}), 20)
+
 REPHRASE = Prompt(
     "質問の中の言葉を、業務メモに出てきそうな別の言葉に言い換えます。意味が同じ言葉だけを、3つまで挙げます。",
     (("質問: 図書室の本を納めている業者はどこですか?\n言葉: 業者", {"words": ["購入先", "仕入先", "書店"]}),
@@ -147,10 +158,12 @@ TOTAL = re.compile("合|計|総|全部|全て|すべて|足|トータル|今ま�
 LISTING = re.compile("変|経緯|推移|移り|履歴|歴代|流れ|これまで|今まで|一覧|全部|全て|すべて|それぞれ|挙げ|並べ")
 # A single record says what was decided, not that it was the first decision.
 COUNTED = re.compile("(?:が?(?:発生|起き|出)(?:した|た))?の?(?:件数|回数|数)$")
-# Says what an amount or a date is called, not which one is asked for.
-BARE_KIND = re.compile("(?:(?:直近|最新|現在|今)の)?(?:金額|額|日付|日にち)")
+# Says what an amount or a date is called or when it held, not which one is asked for.
+BARE_KIND = re.compile("(?:(?:直近|最新|現在|今)の)?(?:金額|額|日付|日にち|予定日?|(?:スタート|開始)(?:時|時点)?)")
+# Asks for the value before any change.
+EARLIEST = re.compile("当初|初め|はじめ|最初|もともと|元々|変更前|(?:開始|スタート)時")
 WORD = re.compile("[一-龠々]{2,}|[ァ-ヶー]{2,}")
-WHEN = re.compile("^(?:変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
+WHEN = re.compile("^(?:現(?!場|金|在|物|地|状)|変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
 
 
 class ChatModel(Protocol):
@@ -211,8 +224,14 @@ def shown(name: str) -> str:
     return name if name.endswith(("さん", "様", "氏")) else f"「{name}」"
 
 
-def one_side(pick: str, value: str) -> str:
-    """Of a copied change such as "8月2日から9月1日", keep the side the step asks for."""
+def one_side(pick: str, value: str, text: str = "") -> str:
+    """Of a change such as "8月2日から9月1日", keep the side the step asks for, also when only the
+    other side was copied from the text."""
+    amount = r"\d[\d,]*(?:[年月日時分万千円%]\d*)*"
+    end = r"(?![\d年月日時分万千円%])"
+    for old, new in re.findall(f"({amount})(?:から(?={amount}{end}[にへ])|ではなく、?|→)({amount}){end}", text):
+        if value == (new if pick == FIRST else old):
+            return old if pick == FIRST else new
     change = re.fullmatch(r"(.*\d.*?)(?:から|ではなく|→)(.*\d.*)", value)
     return value if change is None else change[1] if pick == FIRST else change[2]
 
@@ -293,18 +312,23 @@ class ThoughtLoop:
         mentions in passing, and under other names. `about` is as far as the plan got."""
         direct = {**plan[-1], "about": about}
         wanted, tried = direct["wanted"], {planned["wanted"] for planned in plan}
-        if not wanted:
-            return
+        rest = normalize(question).split(normalize(about))[-1].strip("「」のはをが?")
         texts = [text for text in (normalize(r["text"]) for r in self.memory.records.values())
                  if normalize(about) in text]
         words = [w for w in dict.fromkeys(WORD.findall(question.replace(about, "")))
                  if not any(w in t or t in w for t in tried) and any(normalize(w) in text for text in texts)]
         if about != plan[-1]["about"]:
             words = []  # the detour was already made
-        for word in words[:2]:
+        owner, _, thing = wanted.partition("の")
+        if owner and thing and not words and about == plan[-1]["about"]:  # two things taken for one
+            yield self._detour(about, owner, thing, direct["pick"], direct["form"])
+        for word in words[:2] if wanted else []:
             yield self._detour(about, word, wanted, direct["pick"], direct["form"])
+        # "社名" alone says little; "お客様の社名" says whose
+        phrase = re.search(f"[^「」、。のはがをに]+の{re.escape(wanted)}", question) if wanted else None
+        phrase = phrase[0] if phrase else wanted or rest
         try:
-            others = self.model.complete(REPHRASE, f"質問: {question}\n言葉: {wanted}")["words"]
+            others = self.model.complete(REPHRASE, f"質問: {question}\n言葉: {phrase}")["words"]
         except ValueError:  # cut off
             others = []
         for word in others[:3]:
@@ -330,6 +354,7 @@ class ThoughtLoop:
                 path = [quoted[0], *[name for name in path if name not in quoted[0]]]
                 path += [""] * (2 - len(path))  # what is asked for got lost; the question still says it
         about, *through, wanted = path
+        through = [WHEN.sub("", name) or name for name in through]
         wanted = WHEN.sub("", wanted) or wanted
         if through and BARE_KIND.fullmatch(wanted):
             wanted = through.pop()
@@ -339,6 +364,8 @@ class ThoughtLoop:
             pick = COUNT
         if pick == COUNT and not QUANTITY.search(asked) or pick == SUM and not TOTAL.search(asked):
             pick = LATEST
+        if pick == LATEST and not through and EARLIEST.search(asked):
+            pick = FIRST
         if pick == LIST and not LISTING.search(asked):
             pick = LATEST
         if pick == SUM:
@@ -370,7 +397,7 @@ class ThoughtLoop:
             fits = counting or FORMS[form].fullmatch(unicodedata.normalize("NFKC", value))
             if (value and value != NONE and fits and normalize(value) in normalize(text)
                     and normalize(value) != normalize(step["about"]) and (counting or normalize(value) not in given)):
-                findings.append({"record": key, "value": one_side(step["pick"], value) if single else value})
+                findings.append({"record": key, "value": one_side(step["pick"], value, text) if single else value})
                 if len(findings) == 1:
                     ranked = self._alike(text, ranked)
                 misses = 0
@@ -378,7 +405,20 @@ class ThoughtLoop:
                 misses += 1
                 if not single and misses >= self.patience:
                     break
-        return findings
+        return self._settle(step, findings, wanted) if single else findings
+
+    def _settle(self, step: dict[str, Any], findings: list[dict[str, str]], wanted: str) -> list[dict[str, str]]:
+        """When records disagree, the one that decides must really be about what is asked: who fixed
+        something is not who is in charge of it. One that uses the very word is trusted."""
+        if not wanted or len({normalize(f["value"]) for f in findings}) < 2:
+            return findings
+        ordered = sorted(findings, key=lambda f: f["record"], reverse=step["pick"] == LATEST)
+        for passed, finding in enumerate(ordered):
+            text = self.memory.records[finding["record"]]["text"]
+            if normalize(wanted) in normalize(text) or self.model.complete(
+                    CONFIRM, f"内容: {shown(step['about'])}の{wanted}は{finding['value']}\nメモ: {text}")["answer"] == "はい":
+                return ordered[passed:]
+        return findings  # none is; the reading stands
 
     def _happened(self, step: dict[str, Any], text: str, wanted: str) -> bool:
         """Whether one record reports what is being counted. When the model and the plain word

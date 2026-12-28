@@ -9,7 +9,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from benchmark_thought_loop import correct, mentions  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import (  # noqa: E402
-    ANSWER, FORMS, HAPPENED, KIND, READ, REPHRASE, ThoughtLoop, one_side, total)
+    ANSWER, CONFIRM, FORMS, HAPPENED, KIND, READ, REPHRASE, ThoughtLoop, one_side, total)
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
@@ -30,7 +30,7 @@ class ScriptedModel:
         self.kind = {"path": [about, *through, wanted], "form": form, "pick": pick}
         self.other = list(other)
         self.cues, self.wording, self.fail_after = cues or {}, wording, fail_after
-        self.prompts = {prompt.rule: [] for prompt in (KIND, READ, HAPPENED, ANSWER, REPHRASE)}
+        self.prompts = {prompt.rule: [] for prompt in (KIND, READ, HAPPENED, ANSWER, REPHRASE, CONFIRM)}
 
     def seen(self, prompt):
         return self.prompts[prompt.rule]
@@ -45,7 +45,7 @@ class ScriptedModel:
             return {"words": self.other}
         if prompt is ANSWER:
             return {"answer": self.wording}
-        miss = "いいえ" if prompt is HAPPENED else "なし"
+        miss = "なし" if prompt is READ else "いいえ"
         return {"answer": next((v for cue, v in self.cues.items() if all(c in user for c in cue.split("|"))), miss)}
 
 
@@ -67,6 +67,35 @@ class ThoughtLoopTests(unittest.TestCase):
         memory = ThoughtMemory(core)
         memory.add_records(RECORDS + list(extra))
         return core, memory
+
+    def test_who_fixed_something_is_not_who_is_in_charge(self):
+        _, memory = self.open([{"date": "2026-04-01", "text": "「倉庫」の不具合を田中さんが直した。"},
+                               {"date": "2026-03-20", "text": "「倉庫」は今日から山本さんが見る。"}])
+        cues = {"内容|今日から山本さん": "はい", "内容|": "いいえ", **LEAD, "直した": "田中さん", "見る": "山本さん"}
+        model = ScriptedModel(cues=cues)
+        self.assertEqual(ThoughtLoop(model, memory).run("「倉庫」の責任者は?")["answer"], "山本さん")
+        self.assertEqual(len(model.seen(CONFIRM)), 2)
+
+    def test_the_old_side_of_a_change_is_turned_into_the_new_one(self):
+        text = "納期を9月27日から12月8日に変更。"
+        self.assertEqual(one_side("最新", "9月27日", text), "12月8日")
+        self.assertEqual(one_side("最初", "12月8日", text), "9月27日")
+        self.assertEqual(one_side("最新", "12月8日", text), "12月8日")
+        self.assertEqual(one_side("最新", "10時", "会議は10時から12時まで。"), "10時")
+        self.assertEqual(one_side("最新", "1,200万円", "予算は1,200万円から900万円に。"), "900万円")
+
+    def test_the_first_value_is_asked_for_in_many_words(self):
+        _, memory = self.open()
+        for words, path in (("初めに決めた「倉庫」の責任者は?", {}),
+                            ("「倉庫」の責任者、スタート時点では誰の予定でしたか?",
+                             {"through": ["責任者"], "wanted": "予定"})):
+            result = ThoughtLoop(ScriptedModel(cues=LEAD, **path), memory).run(words)
+            self.assertEqual(result["answer"], "佐藤さん", words)
+
+    def test_a_date_is_not_a_company_or_a_place(self):
+        for value, fits in (("9月12日", False), ("3万円", False), ("青葉商事", True), ("3号館", True), ("四日市", True)):
+            self.assertEqual(bool(FORMS["会社"].fullmatch(value)), fits, value)
+            self.assertEqual(bool(FORMS["場所"].fullmatch(value)), fits, value)
 
     def test_second_hop_uses_the_current_value(self):
         _, memory = self.open()
