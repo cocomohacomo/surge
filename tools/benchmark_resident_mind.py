@@ -36,6 +36,9 @@ from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
 from thought_loop_corpus import build  # noqa: E402
 
 
+SWITCHES = 8
+
+
 def answer(loop, case):
     first, started = len(loop.model.calls), time.perf_counter()
     try:
@@ -65,13 +68,16 @@ def with_idle_time(loop, cases, idle):
     return rows, round(thinking)
 
 
-def switching(model, records, cases):
+def switching(split, seed):
     """Put questions to a mind that is busy thinking: seconds until it turns to each, and until the answer."""
+    records, cases = build(split, seed)
+    random.Random(seed).shuffle(cases)
+    model = InterruptibleChatModel(f"http://127.0.0.1:{PORT}")
     turned, answered = [], []
     with tempfile.TemporaryDirectory() as folder, ResidentMind(
             Path(folder) / "memory.sgj", model, may_think=lambda: True) as mind:
         mind.remember(records).result()
-        for number, case in enumerate(cases):
+        for number, case in enumerate(cases[:SWITCHES]):
             deadline = time.perf_counter() + 30
             while number and mind.state not in ("thinking", "resting") and time.perf_counter() < deadline:
                 time.sleep(0.01)
@@ -111,15 +117,20 @@ def run(model_path, setting, split, seeds, idle, output, questions=None):
             except OSError:
                 time.sleep(1)
         model = InterruptibleChatModel(f"http://127.0.0.1:{PORT}")
-        peak, both, done = {"total": 0}, {"total": 0}, threading.Event()
+        peak, both, mind, done = {"total": 0}, {"total": 0}, None, threading.Event()
 
         def watch():
             nonlocal peak, both
             while not done.wait(0.2):
-                now, own = resident_mib(server.pid), resident_mib(os.getpid())
+                now = resident_mib(server.pid)
                 peak = max(peak, now, key=lambda m: m["total"])
-                both = max(both, {"total": now["total"] + own["total"], "server": now, "python": own},
-                           key=lambda m: m["total"])
+                if mind is not None and mind.poll() is None:
+                    try:
+                        own = resident_mib(mind.pid)
+                    except (OSError, KeyError):  # just ended
+                        continue
+                    both = max(both, {"total": now["total"] + own["total"], "server": now, "mind": own},
+                               key=lambda m: m["total"])
         watcher = threading.Thread(target=watch, daemon=True)
         watcher.start()
         for seed in seeds:
@@ -142,9 +153,9 @@ def run(model_path, setting, split, seeds, idle, output, questions=None):
                 result[name] += rows
                 report(name, result[name])
                 model.calls.clear()
-        records, cases = build(split, seeds[0])
-        random.Random(seeds[0]).shuffle(cases)
-        result["switching"] = switching(model, records, cases[:8])
+        # in a process of its own, so that what this tool keeps for the report is not counted
+        mind = subprocess.Popen([sys.executable, __file__, "--switching", split, str(seeds[0])], stdout=subprocess.PIPE)
+        result["switching"] = json.loads(mind.communicate()[0])
         done.set()
         watcher.join()
         result["server_peak_mib"], result["together_peak_mib"] = peak, both
@@ -157,6 +168,9 @@ def run(model_path, setting, split, seeds, idle, output, questions=None):
 
 
 def main():
+    if sys.argv[1:2] == ["--switching"]:
+        print(json.dumps(switching(sys.argv[2], int(sys.argv[3]))))
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", help="GGUF file")
     parser.add_argument("output")

@@ -6,10 +6,9 @@ on:
     branches: [claude/project-thread-k85owo]
     paths:
       - "tools/benchmark_resident_mind.py"
-      - "tools/experiment_memory.py"
 
 concurrency:
-  group: resident-mind-${{ github.ref }}
+  group: resident-mind-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -23,26 +22,6 @@ env:
   MODEL_REPO: unsloth/Qwen3.5-2B-GGUF
 
 jobs:
-  memory:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
-        with:
-          python-version: "3.12"
-      - run: |
-          python -m pip install -q -r requirements-dev.txt "huggingface_hub>=1,<2"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release > /dev/null
-          cmake --build build --target surge_core --parallel 4 | tail -1
-          curl -fsSL -o "$RUNNER_TEMP/llama.tgz" "$LLAMA_URL"
-          echo "$LLAMA_SHA256  $RUNNER_TEMP/llama.tgz" | sha256sum -c
-          mkdir "$RUNNER_TEMP/llama" && tar xzf "$RUNNER_TEMP/llama.tgz" -C "$RUNNER_TEMP/llama" --strip-components=1
-          hf download "$MODEL_REPO" Qwen3.5-2B-IQ4_XS.gguf --local-dir "$RUNNER_TEMP/model"
-          sha256sum "$RUNNER_TEMP/model/Qwen3.5-2B-IQ4_XS.gguf"; cat "$RUNNER_TEMP"/model/.cache/huggingface/download/*.metadata
-          export LLAMA_SERVER="$RUNNER_TEMP/llama/llama-server" LD_LIBRARY_PATH="$RUNNER_TEMP/llama"
-          python tools/experiment_memory.py "$RUNNER_TEMP/model/Qwen3.5-2B-IQ4_XS.gguf" "$RUNNER_TEMP"
-
   windows:
     runs-on: windows-latest
     timeout-minutes: 120
@@ -57,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          python -m pip install -q "huggingface_hub>=1,<2"
+          python -m pip install -q -r requirements-dev.txt "huggingface_hub>=1,<2"
           cmake -S . -B build > /dev/null
           cmake --build build --config Release --target surge_core --parallel 4 | tail -1
           curl -fsSL -o llama.zip "$LLAMA_WINDOWS_URL"
