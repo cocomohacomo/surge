@@ -93,14 +93,14 @@ def _byte_letters() -> dict[str, int]:
 LETTERS = _byte_letters()
 
 
-def is_wanted(number: int, token: str) -> bool:
+def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS) -> bool:
     """Parts of characters, Japanese text, and common English."""
     try:
         text = bytes(LETTERS[c] for c in token).decode("utf-8")
     except (KeyError, UnicodeDecodeError):
         return True
     if text.isascii():
-        return number < ENGLISH_TOKENS
+        return number < english
     if re.search("[\u0370-\u052f]", text) and len(text) > 1:  # Greek and Cyrillic words
         return False
     try:
@@ -110,7 +110,7 @@ def is_wanted(number: int, token: str) -> bool:
     return True
 
 
-def choose(tokens: list[str], types: list[int], merges: list[str]) -> list[int]:
+def choose(tokens: list[str], types: list[int], merges: list[str], english: int = ENGLISH_TOKENS) -> list[int]:
     """Numbers of the tokens to keep: special ones, wanted ones, and every step that builds them."""
     number = {token: n for n, token in enumerate(tokens)}
     built_from = {}
@@ -118,7 +118,7 @@ def choose(tokens: list[str], types: list[int], merges: list[str]) -> list[int]:
         left, right = merge.split(" ")
         built_from.setdefault(left + right, []).append((left, right))
     keep = {n for n, (token, kind) in enumerate(zip(tokens, types))
-            if kind not in (NORMAL, UNUSED) or kind == NORMAL and (len(token) == 1 or is_wanted(n, token))}
+            if kind not in (NORMAL, UNUSED) or kind == NORMAL and (len(token) == 1 or is_wanted(n, token, english))}
     todo = [tokens[n] for n in keep if types[n] == NORMAL]
     while todo:
         for pair in built_from.get(todo.pop(), ()):
@@ -151,7 +151,7 @@ def _runs(numbers: Iterable[int]) -> list[list[int]]:
     return runs
 
 
-def trim(source_path: str | Path, target_path: str | Path) -> dict[str, int]:
+def trim(source_path: str | Path, target_path: str | Path, english: int = ENGLISH_TOKENS) -> dict[str, int]:
     """Write the smaller model. Returns token counts and file sizes before and after."""
     with open(source_path, "rb") as source:
         values, tensors, start = read_header(source)
@@ -160,7 +160,7 @@ def trim(source_path: str | Path, target_path: str | Path) -> dict[str, int]:
         tokens = [t.decode() for t in values["tokenizer.ggml.tokens"][1][1]]
         types = values["tokenizer.ggml.token_type"][1][1]
         merges = [m.decode() for m in values["tokenizer.ggml.merges"][1][1]]
-        keep = choose(tokens, types, merges)
+        keep = choose(tokens, types, merges, english)
         renumbered = {old: new for new, old in enumerate(keep)}
         kept = {tokens[n] for n in keep}
 
@@ -221,10 +221,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="日本語と英語で使わない語彙を外して、GGUFモデルを小さくします。")
     parser.add_argument("source")
     parser.add_argument("target")
+    parser.add_argument("--english", type=int, default=ENGLISH_TOKENS, help="英語の語彙を番号の小さい順にどこまで残すか")
     args = parser.parse_args()
     if Path(args.source).resolve() == Path(args.target).resolve():
         parser.error("元のファイルとは別の名前を指定してください。")
-    result = trim(args.source, args.target)
+    result = trim(args.source, args.target, args.english)
     print(f"語彙 {result['tokens_before']:,} → {result['tokens_after']:,}、"
           f"{result['bytes_before'] / 1e6:,.0f} MB → {result['bytes_after'] / 1e6:,.0f} MB")
 

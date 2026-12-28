@@ -172,6 +172,7 @@ class ResidentMind:
                 if stimulus is None:
                     break
                 self._respond(loop, *stimulus)
+                self.model.calls.clear()  # a log of every call would grow for as long as this runs
                 pause = 0.0
             self.state = "closed"
             while not self._stimuli.empty():
@@ -216,6 +217,7 @@ class ResidentMind:
             return RETRY_SECONDS
         finally:
             self.model.end_idle()
+            self.model.calls.clear()
 
 
 def main() -> None:

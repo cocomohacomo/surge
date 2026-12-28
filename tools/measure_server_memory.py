@@ -36,9 +36,39 @@ SETTINGS = {
 
 
 def resident_mib(pid: int) -> dict[str, int]:
+    """Memory in use now: the total, file pages such as the mapped model, and the rest. Windows
+    does not tell file pages apart, so there "other" is what the process has committed."""
+    if sys.platform == "win32":
+        return _working_set(pid)
     lines = Path(f"/proc/{pid}/status").read_text().splitlines()
     values = {line.split(":")[0]: int(line.split()[1]) // 1024 for line in lines if line.startswith(("VmRSS", "Rss"))}
     return {"total": values["VmRSS"], "file": values["RssFile"], "other": values["RssAnon"] + values["RssShmem"]}
+
+
+def _working_set(pid: int) -> dict[str, int]:
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak_working_set", ctypes.c_size_t),
+                    ("working_set", ctypes.c_size_t), ("peak_paged_pool", ctypes.c_size_t),
+                    ("paged_pool", ctypes.c_size_t), ("peak_nonpaged_pool", ctypes.c_size_t),
+                    ("nonpaged_pool", ctypes.c_size_t), ("pagefile", ctypes.c_size_t),
+                    ("peak_pagefile", ctypes.c_size_t), ("private", ctypes.c_size_t)]
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        raise ProcessLookupError(pid)
+    counters = Counters(cb=ctypes.sizeof(Counters))
+    try:
+        if not kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel.CloseHandle(handle)
+    return {"total": counters.working_set >> 20, "file": 0, "other": counters.private >> 20}
 
 
 def measure(model_path: str, options: list[str], questions: int) -> dict:

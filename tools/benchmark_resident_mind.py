@@ -4,7 +4,8 @@
 Records and questions come from tools/thought_loop_corpus.py. In one round the
 questions are asked one after another in random order, with idle time after each
 that the resident mind spends on the questions it expects. In the other the
-plain loop gets the same questions and no idle time.
+plain loop gets the same questions and no idle time. Then the whole resident mind
+is run, and questions are put to it while it is thinking.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ import resident_corpus  # noqa: E402,F401  (adds test3)
 from benchmark_thought_loop import correct  # noqa: E402
 from measure_server_memory import PORT, SETTINGS, resident_mib  # noqa: E402
 from surge_adapter.prepared_thoughts import PreparedLoop  # noqa: E402
-from surge_adapter.resident_mind import FOCUS_RECORDS, InterruptibleChatModel  # noqa: E402
+from surge_adapter.resident_mind import FOCUS_RECORDS, InterruptibleChatModel, ResidentMind  # noqa: E402
 from surge_adapter.semantic_core_bridge import SemanticCoreBridge  # noqa: E402
 from surge_adapter.thought_loop import ThoughtLoop  # noqa: E402
 from surge_adapter.thought_memory import ThoughtMemory  # noqa: E402
@@ -64,6 +65,28 @@ def with_idle_time(loop, cases, idle):
     return rows, round(thinking)
 
 
+def switching(model, records, cases):
+    """Put questions to a mind that is busy thinking: seconds until it turns to each, and until the answer."""
+    turned, answered = [], []
+    with tempfile.TemporaryDirectory() as folder, ResidentMind(
+            Path(folder) / "memory.sgj", model, may_think=lambda: True) as mind:
+        mind.remember(records).result()
+        for number, case in enumerate(cases):
+            deadline = time.perf_counter() + 30
+            while number and mind.state not in ("thinking", "resting") and time.perf_counter() < deadline:
+                time.sleep(0.01)
+            time.sleep(0.5 + 0.37 * number)  # at a different point of a call each time
+            thinking, started = mind.state == "thinking", time.perf_counter()
+            reply = mind.ask(case["question"])
+            while mind.state != "answering" and not reply.done():
+                time.sleep(0.0005)
+            if thinking:
+                turned.append(round(time.perf_counter() - started, 3))
+            reply.result()
+            answered.append(round(time.perf_counter() - started, 1))
+    return {"turned_seconds": turned, "answered_seconds": answered}
+
+
 def report(name, rows):
     kinds = {k: sum(r["correct"] for r in rows if r["kind"] == k) for k in dict.fromkeys(r["kind"] for r in rows)}
     prepared = [r for r in rows if r["prepared"]]
@@ -72,7 +95,7 @@ def report(name, rows):
           sum(r["correct"] for r in prepared), "median s", median([r["seconds"] for r in prepared] or [0]), flush=True)
 
 
-def run(model_path, setting, split, seeds, idle, output):
+def run(model_path, setting, split, seeds, idle, output, questions=None):
     server = subprocess.Popen(
         [os.environ.get("LLAMA_SERVER", "llama-server"), "-m", model_path, "--host", "127.0.0.1", "--port", str(PORT),
          "-np", "1", "--threads", os.environ.get("SURGE_MODEL_THREADS", "4"), "--jinja", *SETTINGS[setting]],
@@ -88,17 +111,21 @@ def run(model_path, setting, split, seeds, idle, output):
             except OSError:
                 time.sleep(1)
         model = InterruptibleChatModel(f"http://127.0.0.1:{PORT}")
-        peak, done = {"total": 0}, threading.Event()
+        peak, both, done = {"total": 0}, {"total": 0}, threading.Event()
 
         def watch():
-            nonlocal peak
+            nonlocal peak, both
             while not done.wait(0.2):
-                peak = max(peak, resident_mib(server.pid), key=lambda m: m["total"])
+                now, own = resident_mib(server.pid), resident_mib(os.getpid())
+                peak = max(peak, now, key=lambda m: m["total"])
+                both = max(both, {"total": now["total"] + own["total"], "server": now, "python": own},
+                           key=lambda m: m["total"])
         watcher = threading.Thread(target=watch, daemon=True)
         watcher.start()
         for seed in seeds:
             records, cases = build(split, seed)
             random.Random(seed).shuffle(cases)
+            cases = cases[:questions]
             for name in ("idle_rows", "plain_rows"):
                 if name == "idle_rows" and not idle:
                     continue
@@ -114,10 +141,15 @@ def run(model_path, setting, split, seeds, idle, output):
                     print(name, json.dumps(row, ensure_ascii=False))
                 result[name] += rows
                 report(name, result[name])
+                model.calls.clear()
+        records, cases = build(split, seeds[0])
+        random.Random(seeds[0]).shuffle(cases)
+        result["switching"] = switching(model, records, cases[:8])
         done.set()
         watcher.join()
-        result["server_peak_mib"], result["process_mib"] = peak, resident_mib(os.getpid())
-        print({k: result[k] for k in ("server_peak_mib", "process_mib")})
+        result["server_peak_mib"], result["together_peak_mib"] = peak, both
+        for key in ("switching", "server_peak_mib", "together_peak_mib"):
+            print(key, json.dumps(result[key]), flush=True)
     finally:
         server.terminate()
         server.wait(timeout=60)
@@ -131,9 +163,10 @@ def main():
     parser.add_argument("--setting", choices=SETTINGS, default="small_all")
     parser.add_argument("--split", choices=("dev", "test", "dev2", "test2", "test3"), default="dev2")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0])
+    parser.add_argument("--questions", type=int, help="ask only the first so many of each seed")
     parser.add_argument("--idle", type=float, default=120, help="idle seconds after each question; 0 skips that round")
     args = parser.parse_args()
-    run(args.model, args.setting, args.split, args.seeds, args.idle, args.output)
+    run(args.model, args.setting, args.split, args.seeds, args.idle, args.output, args.questions)
 
 
 if __name__ == "__main__":
