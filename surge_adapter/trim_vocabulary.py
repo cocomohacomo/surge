@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, BinaryIO
 
-ENGLISH_TOKENS = 50_000  # tokens are numbered from common to rare; rarer English words are spelled out
+ENGLISH_TOKENS = 20_000  # tokens are numbered from common to rare; rarer English words are spelled out
 NORMAL, UNUSED = 1, 5  # tokenizer.ggml.token_type
 TOKEN_ROWS = ("token_embd.weight", "output.weight")
 # ggml type -> (values per block, bytes per block)

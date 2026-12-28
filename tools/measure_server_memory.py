@@ -31,7 +31,7 @@ SETTINGS = {
     "current": ["-c", "4096", *BASE, "--no-repack"],
     "small_batch": ["-c", "4096", *BASE, "--no-repack", "-b", "128", "-ub", "128"],
     "small_all": ["-c", "2048", *BASE, "--no-repack", "-b", "128", "-ub", "128"],
-    "repack_no_mmap": ["-c", "2048", *BASE, "--no-mmap", "-b", "128", "-ub", "128"],
+    "repack_no_mmap": ["-c", "2048", *BASE, "--load-mode", "none", "-b", "128", "-ub", "128"],
 }
 
 

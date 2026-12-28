@@ -117,6 +117,8 @@ def run(model_path, setting, split, seeds, budget, output):
     for arm in ("prepared", "unprepared"):
         rows = result[arm]
         kinds = {k: sum(r["correct"] for r in rows if r["kind"] == k) for k in dict.fromkeys(r["kind"] for r in rows)}
+        for row in rows:  # the log is the only copy that outlives the artifact
+            print(arm, json.dumps(row, ensure_ascii=False))
         print(arm, f"{sum(r['correct'] for r in rows)}/{len(rows)}", kinds, "median s",
               median(r["seconds"] for r in rows), "mean calls", round(sum(r["calls"] for r in rows) / len(rows), 1))
     print({k: v for k, v in result.items() if k in ("server_peak_mib", "break_off_seconds")},

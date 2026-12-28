@@ -14,8 +14,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-from surge_adapter.thought_loop import FORMS, NONE, Prompt, ThoughtLoop, shape
-from surge_adapter.thought_memory import LATEST, ThoughtMemory, normalize
+from surge_adapter.thought_loop import FORMS, NONE, READ, Prompt, ThoughtLoop, shape
+from surge_adapter.thought_memory import FIRST, LATEST, ThoughtMemory, normalize
 
 MAX_ITEMS = 12  # matters of one subject offered to the model at once
 
@@ -60,6 +60,8 @@ class Thought:
 @dataclass
 class PreparedLoop(ThoughtLoop):
     """A thought loop that can also think ahead, and that uses what it has thought."""
+    use: frozenset[str] = frozenset({"first"})  # how questions use the facts: first, gloss, rescue
+    settle: bool = True
     max_settling: int = 40  # records read for one matter; idle time allows more than a question does
     facts: dict[str, list[dict[str, str]]] = field(default_factory=dict)  # by record, from the journal
     focus: list[str] = field(default_factory=list)  # records to think about first
@@ -83,6 +85,8 @@ class PreparedLoop(ThoughtLoop):
         waiting = [k for k in order if k not in self.facts] or [k for k in self.memory.records if k not in self.facts]
         if waiting:
             return Thought(record=waiting[0])
+        if not self.settle:
+            return None
         close = set(order)
         subjects = sorted(self._items, key=lambda s: (not close & self._naming[s], -len(self._naming[s]), s))
         return next((Thought(about=s, item=i) for s in subjects for i in list(self._items[s])[:MAX_ITEMS]
@@ -118,22 +122,39 @@ class PreparedLoop(ThoughtLoop):
     # --- using it ------------------------------------------------------------
 
     def _read(self, question: str, step: dict[str, Any], form: str) -> list[dict[str, str]]:
-        """Take the findings of the settled matter this step asks about, or read the records."""
         self._see_records()
-        about = _subject(step["about"])
-        if step["pick"] == LATEST and about in self._items:
-            ready = {}
-            for item in list(self._items[about])[:MAX_ITEMS]:
-                run = self._answered(about, item)
-                found = self.memory.findings(self.memory.steps(run)[0]["id"]) if run else []
-                if found and FORMS[form].fullmatch(unicodedata.normalize("NFKC", found[-1]["value"])):
-                    ready[item] = found
-            if ready:
-                menu = "、".join(f"{n} {item}" for n, item in enumerate(ready, 1))
-                number = self.model.complete(WHICH, f"質問: {step['ask']}\n項目: {menu}")["number"]
-                if 0 < number <= len(ready):
-                    return [{"record": f["record"], "value": f["value"]} for f in list(ready.values())[number - 1]]
-        return super()._read(question, step, form)
+        findings = self._look_up(step, form) if "first" in self.use else []
+        if findings:
+            return findings
+        model = self.model
+        if "gloss" in self.use:
+            self.model = _Glossed(model, {r["text"]: self.facts.get(k, []) for k, r in self.memory.records.items()})
+        try:
+            findings = super()._read(question, step, form)
+        finally:
+            self.model = model
+        if not findings and "rescue" in self.use:
+            findings = self._look_up(step, form)
+        return findings
+
+    def _look_up(self, step: dict[str, Any], form: str) -> list[dict[str, str]]:
+        """Findings from the facts noted down about the subject, if one of its matters is what is asked."""
+        about, matters = _subject(step["about"]), {}
+        if step["pick"] not in (LATEST, FIRST):
+            return []
+        for key in sorted(self.facts):
+            for fact in self.facts[key]:
+                if _subject(fact["about"]) == about and FORMS[form].fullmatch(
+                        unicodedata.normalize("NFKC", fact["value"])):
+                    matters.setdefault(normalize(fact["item"]), {})[key] = fact["value"]
+        items = sorted(matters, key=lambda i: -len(matters[i]))[:MAX_ITEMS]
+        if not items:
+            return []
+        menu = "、".join(f"{n} {item}" for n, item in enumerate(items, 1))
+        number = self.model.complete(WHICH, f"質問: {step['ask']}\n項目: {menu}")["number"]
+        if not 0 < number <= len(items):
+            return []
+        return [{"record": k, "value": v} for k, v in matters[items[number - 1]].items()]
 
     # --- bookkeeping ---------------------------------------------------------
 
@@ -194,3 +215,16 @@ class _Resumable:
             except ValueError:  # cut off; trying again would end the same way
                 self._replies[user] = {"answer": NONE}
         return self._replies[user]
+
+
+class _Glossed:
+    """Shows the facts noted down from a record below the record."""
+
+    def __init__(self, model: Any, facts: dict[str, list[dict[str, str]]]):
+        self._model, self._facts = model, facts
+
+    def complete(self, prompt: Prompt, user: str) -> dict[str, Any]:
+        facts = self._facts.get(user.partition("\nメモ: ")[2])
+        if prompt is READ and facts:
+            user += "（" + "、".join(f"{f['item']}: {f['value']}" for f in facts) + "）"
+        return self._model.complete(prompt, user)
