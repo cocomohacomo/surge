@@ -165,7 +165,7 @@ BARE_KIND = re.compile("(?:(?:直近|最新|現在|今)の)?(?:金額|額|日付
 # Asks for the value before any change.
 EARLIEST = re.compile("当初|初め|はじめ|最初|もともと|元々|変更前|(?:開始|スタート)時")
 WORD = re.compile("[一-龠々]{2,}|[ァ-ヶー]{2,}")
-WHEN = re.compile("^(?:現(?!場|金|在|物|地|状)|変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
+WHEN = re.compile("^(?:現在の|今の|いまの|現(?!場|金|在|物|地|状)|変更前|当初|最初|初め|はじめ|元々|もともと|元)の?")
 
 
 class ChatModel(Protocol):
