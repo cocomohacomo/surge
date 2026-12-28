@@ -146,7 +146,7 @@ class TrimVocabularyTests(unittest.TestCase):
 
     def test_tokens_of_json_replies_are_kept(self):
         for number, text, kept in ((4913, '{"', True), (9000, '"], "', True), (9217, "answer", True),
-                                   (9217, "teacher", False), (30_000, "}}}}", False), (300, "the", True)):
+                                   (9217, "teacher", False), (30_000, ");}}", False), (30_000, '"]}', True), (15_000, "CSV", True), (300, "the", True)):
             self.assertEqual(tv.is_wanted(number, spell(text), 4000), kept, text)
 
     def test_the_replies_of_the_loop_use_only_known_words(self):

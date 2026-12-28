@@ -102,10 +102,12 @@ def japanese_words() -> Callable[[str], bool]:
     dictionary = Tokenizer()
 
     def is_word(text: str) -> bool:
-        rest = text.lstrip("第各新全約同本一二三四五六七八九十")
+        rest = text.lstrip("第各新全約同本一二三四五六七八九十百千万億円年月日時分件回")
         parts = list(dictionary.tokenize(rest)) if rest else []
-        return not parts or all(p.node_type != "UNKNOWN" for p in parts) and (
-            len(parts) == 1 or len(parts[0].surface) > 1 and sum(len(p.surface) == 1 for p in parts) < 2)
+        if not parts or all(p.node_type != "UNKNOWN" for p in parts) and (
+                len(parts) == 1 or len(parts[0].surface) > 1 and sum(len(p.surface) == 1 for p in parts) < 2):
+            return True
+        return any(len(list(dictionary.tokenize(text + end))) == 1 for end in "うくぐすつぶむるい")  # 手伝(う)
     return is_word
 
 
@@ -118,8 +120,9 @@ def is_wanted(number: int, token: str, english: int = ENGLISH_TOKENS,
         return True
     if text.isascii():
         # Replies are JSON. Without tokens such as '{"' the model lays them out differently, and answers worse.
-        return number < english or text.strip() in REPLY_WORDS or number < ENGLISH_TOKENS and re.search(
-            "[A-Za-z0-9]", text) is None
+        if text.strip() in REPLY_WORDS or re.fullmatch(r'[\[\]{}":, \n]+', text):
+            return True
+        return number < english or number < ENGLISH_TOKENS and (text.isupper() or not re.search("[A-Za-z0-9]", text))
     if re.search("[\u0370-\u052f]", text) and len(text) > 1:  # Greek and Cyrillic words
         return False
     try:

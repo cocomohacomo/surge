@@ -29,13 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {what: tokens, split: dev2, seed: 0, setting: small_all, trim: --english 4000 --japanese}
-          - {what: ask, split: test3, seed: 0, setting: small_all, trim: --english 4000 --japanese}
-          - {what: ask, split: test3, seed: 1, setting: small_all, trim: --english 4000 --japanese}
-          - {what: ask, split: test3, seed: 0, setting: under_1gb, trim: --english 20000}
-          - {what: ask, split: test3, seed: 0, setting: small_all, trim: --english 20000}
-          - {what: ask, split: test2, seed: 0, setting: small_all, trim: --english 4000 --japanese}
+        split: [dev2, test2, test3]
+        seed: [0, 1]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
@@ -53,9 +48,32 @@ jobs:
           export LLAMA_SERVER="$RUNNER_TEMP/llama/llama-server" LD_LIBRARY_PATH="$RUNNER_TEMP/llama"
           M="$RUNNER_TEMP/model/Qwen3.5-2B-IQ4_XS.gguf"; lscpu | grep "Model name"
           pip install -q janome
-          python -m surge_adapter.trim_vocabulary "$M" "$RUNNER_TEMP/small.gguf" ${{ matrix.trim }}
-          if [ ${{ matrix.what }} = tokens ]; then
-            python tools/compare_tokens.py "$M" "$RUNNER_TEMP/small.gguf"
-          else
-            python tools/benchmark_resident_mind.py "$RUNNER_TEMP/small.gguf" out.json --split ${{ matrix.split }} --seeds ${{ matrix.seed }} --idle 0 --setting ${{ matrix.setting }}
-          fi
+          python -m surge_adapter.trim_vocabulary "$M" "$RUNNER_TEMP/small.gguf" --english 4000 --japanese
+          if [ ${{ matrix.split }}${{ matrix.seed }} = dev20 ]; then python tools/compare_tokens.py "$M" "$RUNNER_TEMP/small.gguf"; fi
+          python tools/benchmark_resident_mind.py "$RUNNER_TEMP/small.gguf" out.json --split ${{ matrix.split }} --seeds ${{ matrix.seed }} --idle 0
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install -q -r requirements-dev.txt "huggingface_hub>=1,<2"
+          cmake -S . -B build > /dev/null
+          cmake --build build --config Release --target surge_core --parallel 4 | tail -1
+          curl -fsSL -o llama.zip "$LLAMA_WINDOWS_URL"
+          echo "$LLAMA_WINDOWS_SHA256  llama.zip" | sha256sum -c
+          mkdir llama && (cd llama && 7z x ../llama.zip > /dev/null)
+          hf download "$MODEL_REPO" Qwen3.5-2B-IQ4_XS.gguf --local-dir model
+          python -m pip install -q janome
+          python -m surge_adapter.trim_vocabulary model/Qwen3.5-2B-IQ4_XS.gguf trimmed.gguf --english 4000 --japanese
+          export LLAMA_SERVER="$(cygpath -w "$(find "$PWD/llama" -name llama-server.exe)")"
+          python tools/benchmark_resident_mind.py trimmed.gguf result.json --split dev2 --questions 12 --idle 60
