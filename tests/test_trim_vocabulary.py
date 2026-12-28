@@ -3,6 +3,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -142,6 +143,25 @@ class TrimVocabularyTests(unittest.TestCase):
         finally:
             tv.BLOCKS = saved
         self.assertFalse(target.exists())
+
+
+    def test_packing_changes_only_the_token_rows(self):
+        tokens, types, merges = vocabulary()
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = pathlib.Path(folder, "a.gguf"), pathlib.Path(folder, "b.gguf")
+            write_model(source, tokens, types, merges)
+
+            def quantize(command, **_):
+                self.assertIn("--allow-requantize", command)
+                write_model(command[-2], tokens, types, merges, row_type=changed["row_type"])
+            changed = {"row_type": 2}
+            with mock.patch.object(tv.subprocess, "run", quantize):
+                tv.pack_rows(source, target, "llama-quantize")
+                with open(target, "rb") as stream:
+                    self.assertEqual({t["name"]: t["type"] for t in tv.read_header(stream)[1]}["token_embd.weight"], 2)
+                with mock.patch.object(tv, "TOKEN_ROWS", ()), self.assertRaisesRegex(ValueError, "OTHER_WEIGHTS"):
+                    tv.pack_rows(source, target, "llama-quantize")
+                self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":
