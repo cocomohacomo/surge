@@ -97,6 +97,34 @@ class CoreAdmissionCoordinator {
       result.error = "INVALID_ENVELOPE";
       return result;
     }
+    const auto projection_payload = encode_projection(projection);
+    for (const auto& event : graph_.journal_events()) {
+      if (event.kind != "CORE_ADMISSION_PROJECTION_V1") continue;
+      std::istringstream prior(event.payload);
+      std::string magic, prior_id, prior_key;
+      if (!(prior >> magic >> std::quoted(prior_id) >> std::quoted(prior_key))) {
+        result.error = "JOURNAL_ADMISSION_PROJECTION_CORRUPT";
+        return result;
+      }
+      if (prior_id == projection.projection_id) {
+        if (event.payload != projection_payload) {
+          result.error = "PROJECTION_ID_REUSED";
+          return result;
+        }
+        result.committed = true;
+        result.duplicate = true;
+        result.state_version = graph_.state_version();
+        result.information_node_id = "information:" + projection.projection_id;
+        result.membership_cluster_id = projection.projection.has_target_cluster
+            ? projection.projection.target_cluster
+            : "provisional:" + projection.context_id + ":" + projection.projection_id;
+        return result;
+      }
+      if (prior_key == projection.idempotency_key) {
+        result.error = "IDEMPOTENCY_KEY_REUSED";
+        return result;
+      }
+    }
     const auto observation = graph_.observe_cognition();
     if (!observation.complete) {
       result.error = "OBSERVATION_INCOMPLETE";
@@ -163,19 +191,9 @@ class CoreAdmissionCoordinator {
         << std::quoted(cognitive_bias_class_name(result.decision.classification)) << ' '
         << std::setprecision(17) << result.decision.membership_weight << ' '
         << result.decision.association_affinity;
-    std::ostringstream projection_payload;
-    projection_payload << "CAP1 " << std::quoted(projection.projection_id) << ' '
-        << std::quoted(projection.context_id) << ' '
-        << std::quoted(projection.projector_profile_id) << ' '
-        << std::quoted(projection.projector_profile_version) << ' '
-        << projection.inventory_revision << ' '
-        << std::quoted(projection.projection.information) << ' '
-        << (projection.projection.has_target_cluster ? 1 : 0) << ' '
-        << std::quoted(projection.projection.target_cluster) << ' '
-        << std::setprecision(17) << projection.projection.distance;
     const std::vector<JournalEvent> extra = {
       {"core-admission-projection:" + projection.projection_id,
-       "CORE_ADMISSION_PROJECTION_V1", projection_payload.str()},
+       "CORE_ADMISSION_PROJECTION_V1", projection_payload},
       {"core-admission-decision:" + projection.projection_id,
        "CORE_ADMISSION_DECISION_V1", decision_payload.str()}
     };
@@ -190,6 +208,21 @@ class CoreAdmissionCoordinator {
   }
 
  private:
+  static std::string encode_projection(const MinimalProjectionEnvelope& projection) {
+    std::ostringstream out;
+    out << "CAP1 " << std::quoted(projection.projection_id) << ' '
+        << std::quoted(projection.idempotency_key) << ' '
+        << std::quoted(projection.context_id) << ' '
+        << std::quoted(projection.projector_profile_id) << ' '
+        << std::quoted(projection.projector_profile_version) << ' '
+        << projection.inventory_revision << ' '
+        << std::quoted(projection.projection.information) << ' '
+        << (projection.projection.has_target_cluster ? 1 : 0) << ' '
+        << std::quoted(projection.projection.target_cluster) << ' '
+        << std::setprecision(17) << projection.projection.distance;
+    return out.str();
+  }
+
   ContextGraph& graph_;
   CognitiveBiasPolicy policy_;
 };
