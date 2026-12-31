@@ -254,6 +254,8 @@ class ContextGraph {
   }
   bool prepare_events(const SemanticDelta& delta, std::vector<JournalEvent>& events, std::string& error) const;
   std::uint64_t state_version() const { return journal_->state_version(); }
+  // Read-only committed journal view used by Core admission idempotency recovery.
+  std::vector<JournalEvent> journal_events() const { return journal_->committed_events(); }
   // Read-only projection of the exact committed cognition state; no inference or mutation.
   CognitionObservation observe_cognition() const;
   // Read-only projection containing only the focused cognition cluster and its direct members.
