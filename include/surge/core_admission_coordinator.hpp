@@ -34,8 +34,9 @@ class GraphDerivedCoreSignalProvider final : public CoreAdmissionSignalProvider 
       if (node.content == projection.projection.information) ++exact_matches;
     }
     for (const auto& relation : graph_state.relations) {
-      state << relation.id << ':' << static_cast<int>(relation.kind) << ':'
-            << relation.from << ':' << relation.to << ':'
+      state << std::quoted(relation.id) << ':'
+            << static_cast<int>(relation.kind) << ':'
+            << std::quoted(relation.from) << ':' << std::quoted(relation.to) << ':'
             << std::setprecision(17) << relation.weight << ';';
     }
     output.source_state_digest = sha256_hex(state.str());
@@ -57,9 +58,8 @@ class GraphDerivedCoreSignalProvider final : public CoreAdmissionSignalProvider 
       output.signals.unresolved_question_pressure = 1.0;
       output.signals.known_mask |= QuestionPressureKnown;
     }
-    if (graph_state.current_focus) {
+    if (graph_state.current_focus && projection.projection.has_target_cluster) {
       output.signals.focus_alignment =
-          projection.projection.has_target_cluster &&
           graph_state.current_focus->cluster_id == projection.projection.target_cluster
               ? 1.0 : 0.0;
       output.signals.known_mask |= FocusAlignmentKnown;
@@ -94,6 +94,7 @@ class CoreAdmissionCoordinator {
     if (projection.projection_id.empty() || projection.idempotency_key.empty() ||
         projection.context_id.empty() || projection.projector_profile_id.empty() ||
         projection.projector_profile_version.empty() ||
+        !std::isfinite(projection.projection.distance) ||
         projection.projection.information.find_first_not_of(" \t\r\n") == std::string::npos) {
       result.error = "INVALID_ENVELOPE";
       return result;
