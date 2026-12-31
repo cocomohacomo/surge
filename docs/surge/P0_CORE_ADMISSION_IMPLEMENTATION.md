@@ -45,6 +45,12 @@ The validator now:
 
 Regression tests cover these distinctions. This corrects contract alignment; it does not weaken semantic recognition thresholds or claim that unsupported attributes are correct.
 
+### Follow-up: aggregate gate evidence status
+
+A subsequent run exposed a separate evidence-status wiring defect in `.github/workflows/dual-quality-gates.yml`: the Core job completed its CTest and full Python test steps successfully, but its final evidence writer still hard-coded `core_integrity_gate: NOT_RUN`. The aggregate gate correctly rejected that status. The final Core evidence writer now emits `PASS` only after those preceding test steps have succeeded (the job uses fail-fast shell execution, so a failed test cannot reach the writer).
+
+The Recognition job is intentionally different. Its structured model matrix and evidence-integrity checks can pass, but the current corpus is explicitly marked `SEED_NOT_INDEPENDENT`; `evaluate_gold_corpus.py` therefore emits `recognition_quality_gate: NOT_RUN` because no independently adjudicated held-out corpus exists. This must not be relabeled PASS. The aggregate gate is expected to remain FAIL until a qualifying independent corpus is supplied and the semantic thresholds pass. This is a data/qualification prerequisite, not a CI wiring defect.
+
 ### Follow-up: remaining Recognition Quality failure
 
 The latest run on the pre-fix HEAD `06c7d2f` showed a separate failure after the contract-alignment correction above. The model produced schema-valid JSON, but several evidence quotes were not substrings of their declared source (`quote_not_found`). In the failing contradiction case, both an attribute and a phenomenon used fabricated or mismatched quotes. The bounded retry repeated the problem. This is a Projector/model grounding failure, not a Core Integrity failure.
