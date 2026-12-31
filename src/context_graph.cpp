@@ -1216,9 +1216,21 @@ bool ContextGraph::append_cluster_unmembership(SemanticDelta& delta,
 }
 
 DeltaResult ContextGraph::apply(const SemanticDelta& d){
+ return apply_with_events(d, {});
+}
+
+DeltaResult ContextGraph::apply_with_events(const SemanticDelta& d,
+    const std::vector<JournalEvent>& extra_events){
  State staged;std::vector<JournalEvent> events;std::string error;
  if(!prepare_transaction(d,staged,events,error))
   return {false,false,state_version(),error};
+ std::set<std::string> event_ids;
+ for(const auto& event:events)event_ids.insert(event.event_id);
+ for(const auto& event:extra_events){
+  if(event.event_id.empty()||event.kind.empty()||!event_ids.insert(event.event_id).second)
+   return {false,false,state_version(),"EXTRA_EVENT_ID_INVALID_OR_DUPLICATE"};
+  events.push_back(event);
+ }
  if(events.empty())return {true,true,state_version(),{}};
  const auto committed=journal_->commit(d.delta_id,d.idempotency_key,d.expected_state_version,events);
  if(!committed.committed)return {false,false,state_version(),committed.error};
