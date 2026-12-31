@@ -441,19 +441,29 @@ def validate_evidence_spans(prediction, case):
     return {"valid": not errors, "span_count": span_count, "errors": errors}
 
 
-def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None):
+def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None,
+                      unresolved_evidence=None):
     """Build a targeted corrective hint without weakening the canonical contract."""
     if failure_reason == "evidence_validation_failed":
         paths = [str(value) for value in (evidence_errors or [])[:5]
                  if isinstance(value, str)]
-        detail = " 問題箇所: " + "、".join(paths) if paths else ""
+        unresolved = [
+            item for item in (unresolved_evidence or [])[:5]
+            if isinstance(item, dict) and isinstance(item.get("path"), str)
+        ]
+        details = paths + [
+            f"{item['path']}({item.get('reason', 'unresolved')})"
+            for item in unresolved
+        ]
+        detail = " 問題箇所: " + "、".join(details[:8]) if details else ""
         return (
-            "\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
-            "各spanのsourceをtext/contextから選び、そのsource文字列だけを見てquoteを逐語的にコピーし、"
-            "Unicodeコードポイントの0始まりstartと排他的endを再計算してください。"
-            "quoteが原文中に完全一致で存在しない場合、引用を推測・修正せず、その属性・関係・現象を出力しないでください。"
-            "属性に根拠範囲を確定できない場合は空evidence_spansを許容しますが、意味評価ではunsupportedになります。"
-            "abstentionsにはevidence_spansは必須ではありません。"
+            "\\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
+            "Context原文とInput原文を別々に確認し、quoteは選択した原文から連続した文字列をそのままコピーしてください。"
+            "start/endはその原文内のUnicodeコードポイント位置で計算し、source[start:end] == quoteを満たしてください。"
+            "quote_not_foundまたはquote_ambiguousのspanを持つ場合、そのspanを含む属性・関係・現象の要素全体を削除してください。"
+            "別の引用文を作ったり、近い文から引用を合成したりしないでください。"
+            "根拠を正確にコピーできない属性はevidence_spansを空にして残しても構いませんが、意味評価ではunsupportedになります。"
+            "関係と現象は有効な根拠を示せる場合だけ出力してください。abstentionsにはevidence_spansは不要です。"
             "Canonical JSON Schemaの必須項目・型・enum・追加プロパティ禁止は変更しないでください。"
             + detail
         )
@@ -464,16 +474,15 @@ def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None)
                 paths.append(str(error.get("path", "/")))
         detail = " 対象パス: " + "、".join(paths) if paths else ""
         return (
-            "\n前回出力はJSONでしたがCanonical JSON Schemaに不適合でした。"
+            "\\n前回出力はJSONでしたがCanonical JSON Schemaに不適合でした。"
             "必須項目・型・enum・追加プロパティ禁止を守り、スキーマ適合JSONオブジェクト1個だけを再生成してください。"
             + detail
         )
     return (
-        "\n前回出力はJSONオブジェクトとして読み取れませんでした。"
+        "\\n前回出力はJSONオブジェクトとして読み取れませんでした。"
         "説明・Markdown・コードフェンス・前置き・複数オブジェクトを出さず、"
         "Canonical JSON Schemaに適合するJSONオブジェクト1個だけを生成してください。"
     )
-
 
 def classify_generation_failure(stdout, parsed, return_code, timed_out,
                                 execution_error, schema_errors=None, evidence_valid=None):
@@ -527,7 +536,7 @@ def run(model, model_path, case, max_json_retries=None):
         for attempt_number in range(1, max_retries + 2):
             previous = attempts[-1] if attempts else None
             retry_hint = (
-                _retry_prompt_hint(previous["failure_reason"], previous.get("projector_schema_errors"), previous.get("evidence_span_errors"))
+                _retry_prompt_hint(previous["failure_reason"], previous.get("projector_schema_errors"), previous.get("evidence_span_errors"), previous.get("evidence_resolution_unresolved"))
                 if previous else ""
             )
             prompt = PROMPT_TEMPLATE.format(**prompt_values, retry_hint=retry_hint)
