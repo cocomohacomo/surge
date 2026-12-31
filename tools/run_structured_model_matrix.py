@@ -441,15 +441,21 @@ def validate_evidence_spans(prediction, case):
     return {"valid": not errors, "span_count": span_count, "errors": errors}
 
 
-def _retry_prompt_hint(failure_reason, schema_errors=None):
-    """Build a short corrective hint without weakening the external JSON Schema constraint."""
+def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None):
+    """Build a targeted corrective hint without weakening the canonical contract."""
     if failure_reason == "evidence_validation_failed":
+        paths = [str(value) for value in (evidence_errors or [])[:5]
+                 if isinstance(value, str)]
+        detail = " 問題箇所: " + "、".join(paths) if paths else ""
         return (
-            "\\n前回出力はJSON Schemaに適合しましたが、Evidence Spanのsource・start・end・quoteが原文と一致しませんでした。"
-            "各属性・関係・現象・abstentionの意味を直接支持する最短の連続範囲を、"
-            "textとcontextを別々に0始まりUnicodeコードポイントで数えて再計算してください。"
-            "quoteは必ず該当source[start:end]と完全一致させ、根拠がない項目は出力しないでください。"
+            "\\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
+            "各spanのsourceをtext/contextから選び、そのsource文字列だけを見てquoteを逐語的にコピーし、"
+            "Unicodeコードポイントの0始まりstartと排他的endを再計算してください。"
+            "quoteが原文中に完全一致で存在しない場合、引用を推測・修正せず、その属性・関係・現象を出力しないでください。"
+            "属性に根拠範囲を確定できない場合は空evidence_spansを許容しますが、意味評価ではunsupportedになります。"
+            "abstentionsにはevidence_spansは必須ではありません。"
             "Canonical JSON Schemaの必須項目・型・enum・追加プロパティ禁止は変更しないでください。"
+            + detail
         )
     if failure_reason == "schema_validation_failed":
         paths = []
@@ -521,7 +527,7 @@ def run(model, model_path, case, max_json_retries=None):
         for attempt_number in range(1, max_retries + 2):
             previous = attempts[-1] if attempts else None
             retry_hint = (
-                _retry_prompt_hint(previous["failure_reason"], previous.get("projector_schema_errors"))
+                _retry_prompt_hint(previous["failure_reason"], previous.get("projector_schema_errors"), previous.get("evidence_span_errors"))
                 if previous else ""
             )
             prompt = PROMPT_TEMPLATE.format(**prompt_values, retry_hint=retry_hint)
