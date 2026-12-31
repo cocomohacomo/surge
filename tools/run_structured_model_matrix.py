@@ -461,7 +461,7 @@ def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None,
             "Context原文とInput原文を別々に確認し、quoteは選択した原文から連続した文字列をそのままコピーしてください。"
             "start/endはその原文内のUnicodeコードポイント位置で計算し、source[start:end] == quoteを満たしてください。"
             "quote_not_foundまたはquote_ambiguousのspanを持つ場合、そのspanを含む属性・関係・現象の要素全体を削除してください。"
-            "別の引用文を作ったり、近い文から引用を合成したりしないでください。"
+            "引用を推測・修正せず、別の引用文を作ったり近い文から引用を合成したりしないでください。"
             "根拠を正確にコピーできない属性はevidence_spansを空にして残しても構いませんが、意味評価ではunsupportedになります。"
             "関係と現象は有効な根拠を示せる場合だけ出力してください。abstentionsにはevidence_spansは不要です。"
             "Canonical JSON Schemaの必須項目・型・enum・追加プロパティ禁止は変更しないでください。"
