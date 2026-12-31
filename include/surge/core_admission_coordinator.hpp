@@ -119,8 +119,9 @@ class CoreAdmissionCoordinator {
           std::istringstream in(decision_event.payload);
           std::string decision_magic, decision_projection, classification;
           unsigned mask = 0;
+          std::uint64_t source_state_version = 0;
           if (!(in >> decision_magic >> std::quoted(decision_projection) >>
-                result.decision.signal_state_digest >> std::quoted(result.decision.policy_id) >>
+                source_state_version >> result.decision.signal_state_digest >> std::quoted(result.decision.policy_id) >>
                 std::quoted(result.decision.policy_version) >>
                 std::quoted(result.decision.signal_provider_id) >>
                 std::quoted(result.decision.signal_provider_version) >> mask >>
