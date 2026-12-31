@@ -283,6 +283,34 @@ class StructuredRunnerOutputTests(unittest.TestCase):
         self.assertIn("引用を推測・修正せず", hint)
         self.assertIn("abstentionsにはevidence_spansは必須ではありません", hint)
 
+    def test_evidence_retry_hint_identifies_unresolved_quotes(self):
+        from tools.run_structured_model_matrix import _retry_prompt_hint
+        hint = _retry_prompt_hint(
+            "evidence_validation_failed",
+            evidence_errors=["phenomena[0].evidence_spans[0]_quote_offset_mismatch"],
+            unresolved_evidence=[{
+                "path": "phenomena[0].evidence_spans[0]",
+                "reason": "quote_not_found",
+            }],
+        )
+        self.assertIn("quote_not_found", hint)
+        self.assertIn("要素全体を削除", hint)
+        self.assertIn("引用文を作ったり", hint)
+
+    def test_evidence_resolver_rejects_unhashable_source_without_crashing(self):
+        from tools.evidence_resolver import resolve_evidence_offsets
+        prediction = {
+            "attributes": [{
+                "key": "x", "value": "x",
+                "evidence_spans": [{
+                    "source": [], "start": 0, "end": 1, "quote": "x",
+                }],
+            }],
+        }
+        report = resolve_evidence_offsets(prediction, {"text": "x", "context": ""})
+        self.assertEqual(report["repaired"], 0)
+        self.assertEqual(report["unresolved"][0]["reason"], "invalid_source_or_quote")
+
     def test_generation_failure_reasons_are_classified(self):
         self.assertEqual(classify_generation_failure("", None, 0, False, None), "empty_output")
         self.assertEqual(classify_generation_failure("{broken", None, 0, False, None), "invalid_json")
