@@ -448,7 +448,7 @@ def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None)
                  if isinstance(value, str)]
         detail = " 問題箇所: " + "、".join(paths) if paths else ""
         return (
-            "\\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
+            "\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
             "各spanのsourceをtext/contextから選び、そのsource文字列だけを見てquoteを逐語的にコピーし、"
             "Unicodeコードポイントの0始まりstartと排他的endを再計算してください。"
             "quoteが原文中に完全一致で存在しない場合、引用を推測・修正せず、その属性・関係・現象を出力しないでください。"
