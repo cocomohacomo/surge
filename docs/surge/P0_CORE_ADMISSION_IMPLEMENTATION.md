@@ -1,0 +1,53 @@
+# P0 Core Admission Vertical Slice
+
+Status: implementation branch; CI and deep-review verification pending.
+
+## Implemented in this branch
+
+1. **Graph-derived signals**
+   - `GraphDerivedCoreSignalProvider` derives signals from a complete detached `CognitionObservation`.
+   - It records a SHA-256 digest over the graph state version, nodes and relations.
+   - Novelty and recurrence use deterministic exact-content evidence. Focus, Interest and Question axes are marked known only when the corresponding graph state is observable. Missing axes remain UNKNOWN.
+   - This is a deterministic baseline signal builder, not a semantic similarity model.
+
+2. **Inventory revision and target validation**
+   - Admission requires the envelope inventory revision to equal the observed graph state version.
+   - A supplied target must exist and be a Cluster or ChaosCluster in that same observation.
+   - Stale inventory and unknown target fail before mutation.
+
+3. **Immutable decision journal record**
+   - The coordinator records policy identity, signal provider identity/version, source graph digest, observed signal mask, classification, membership weight and association affinity.
+   - Duplicate admission restores the previously committed decision from the journal rather than rerunning the evaluator.
+
+4. **Atomic graph admission**
+   - `ContextGraph::apply_with_events` adds immutable domain events to the same transaction as prepared graph events.
+   - Information Entity, Contains membership, projection provenance and decision record commit together.
+   - The graph is published in memory only after the journal commit succeeds.
+
+5. **No-target handling**
+   - A no-target projection creates a context/projection-scoped provisional Cluster, Information Entity and membership in the same transaction.
+   - No semantic cluster is guessed from the input.
+
+6. **Replay and idempotency**
+   - Graph nodes and membership relations are restored by the existing graph journal replay.
+   - Admission provenance and decision events are retained as journal events.
+   - Exact retries are detected before stale-inventory validation and return the original decision record.
+   - Conflicting reuse of a projection ID or idempotency key is rejected.
+
+## Verification added
+
+- Targeted C++ test covers target admission, stale revision rejection, no-target provisional admission, persisted Information/Membership, duplicate retry and graph restart replay.
+- CMake registers the new test executable and CTest case.
+
+## Explicit limitations / remaining P0 integration
+
+- The new coordinator is currently a C++ API. Existing C API and Python adapter entry points have not yet been migrated to call this coordinator.
+- The legacy `MinimalProjectionAdmission` remains available and is not yet removed or redirected. Until API migration is complete, it must not be described as the only production write path.
+- Decision/provenance are journal events and survive ordinary journal replay. Snapshot compaction does not yet have a dedicated decision-record snapshot domain, so compaction-safe decision restoration remains open.
+- The baseline signal builder uses exact-content recurrence/novelty and boolean graph-state indicators. It establishes ownership and UNKNOWN semantics, not high-quality semantic cognition.
+- The current legacy envelope has no complete v1.1 metric profile. This slice validates distance against the existing normalized [0, 1] contract; full metric-profile provenance alignment remains a follow-up.
+- CI has not yet run for this branch. No test-pass claim is made.
+
+## Acceptance boundary
+
+This branch implements the core C++ vertical slice, not full v1.1.1 conformance. P0 is complete only after CI passes and the remaining API/snapshot integration items above are either implemented or explicitly moved out of P0 by an updated normative plan.
