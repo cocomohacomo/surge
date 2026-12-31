@@ -111,6 +111,47 @@ class CoreAdmissionCoordinator {
           result.error = "PROJECTION_ID_REUSED";
           return result;
         }
+        bool decision_found = false;
+        for (const auto& decision_event : graph_.journal_events()) {
+          if (decision_event.event_id !=
+              "core-admission-decision:" + projection.projection_id ||
+              decision_event.kind != "CORE_ADMISSION_DECISION_V1") continue;
+          std::istringstream in(decision_event.payload);
+          std::string decision_magic, decision_projection, classification;
+          unsigned mask = 0;
+          if (!(in >> decision_magic >> std::quoted(decision_projection) >>
+                result.decision.signal_state_digest >> std::quoted(result.decision.policy_id) >>
+                std::quoted(result.decision.policy_version) >>
+                std::quoted(result.decision.signal_provider_id) >>
+                std::quoted(result.decision.signal_provider_version) >> mask >>
+                std::quoted(classification) >> result.decision.membership_weight >>
+                result.decision.association_affinity) ||
+              decision_magic != "CAD1" || decision_projection != projection.projection_id ||
+              mask > 255U) {
+            result.error = "JOURNAL_ADMISSION_DECISION_CORRUPT";
+            return result;
+          }
+          if (classification == "ASSOCIATION") result.decision.classification = CognitiveBiasClass::Association;
+          else if (classification == "FOCUS") result.decision.classification = CognitiveBiasClass::Focus;
+          else if (classification == "INTEREST") result.decision.classification = CognitiveBiasClass::Interest;
+          else if (classification == "QUESTION_PRESSURE") result.decision.classification = CognitiveBiasClass::QuestionPressure;
+          else if (classification == "NOVELTY") result.decision.classification = CognitiveBiasClass::Novelty;
+          else if (classification == "RECURRENCE") result.decision.classification = CognitiveBiasClass::Recurrence;
+          else if (classification == "UNRESOLVED") result.decision.classification = CognitiveBiasClass::Unresolved;
+          else { result.error = "JOURNAL_ADMISSION_DECISION_CORRUPT"; return result; }
+          result.decision.evaluated = true;
+          result.decision.accepted = true;
+          result.decision.defer_to_unresolved =
+              result.decision.classification == CognitiveBiasClass::Unresolved;
+          result.decision.observed_signal_mask = static_cast<std::uint8_t>(mask);
+          result.decision.projection_id = projection.projection_id;
+          decision_found = true;
+          break;
+        }
+        if (!decision_found) {
+          result.error = "JOURNAL_ADMISSION_DECISION_MISSING";
+          return result;
+        }
         result.committed = true;
         result.duplicate = true;
         result.state_version = graph_.state_version();
