@@ -412,8 +412,15 @@ def validate_evidence_spans(prediction, case):
                 errors.append(f"{collection}[{item_index}]_not_object")
                 continue
             spans = item.get("evidence_spans", [])
-            if not isinstance(spans, list) or not spans:
-                errors.append(f"{collection}[{item_index}]_missing_evidence")
+            if not isinstance(spans, list):
+                errors.append(f"{collection}[{item_index}]_evidence_not_array")
+                continue
+            # The v1.0 contract permits an attribute to have no defensible span;
+            # semantic evaluation records it as unsupported. Abstentions also do
+            # not require evidence. Relations and phenomena must remain grounded.
+            if not spans:
+                if collection in ("relations", "phenomena"):
+                    errors.append(f"{collection}[{item_index}]_missing_evidence")
                 continue
             for span_index, span in enumerate(spans):
                 span_count += 1
