@@ -1224,6 +1224,18 @@ DeltaResult ContextGraph::apply_with_events(const SemanticDelta& d,
  State staged;std::vector<JournalEvent> events;std::string error;
  if(!prepare_transaction(d,staged,events,error))
   return {false,false,state_version(),error};
+ if(events.empty()){
+  if(extra_events.empty())return {true,true,state_version(),{}};
+  const auto committed_events=journal_->committed_events();
+  for(const auto& expected:extra_events){
+   const auto found=std::find_if(committed_events.begin(),committed_events.end(),
+       [&](const JournalEvent& actual){return actual.event_id==expected.event_id;});
+   if(found==committed_events.end()||found->kind!=expected.kind||
+      found->payload!=expected.payload)
+    return {false,false,state_version(),"IDEMPOTENCY_KEY_REUSED"};
+  }
+  return {true,true,state_version(),{}};
+ }
  std::set<std::string> event_ids;
  for(const auto& event:events)event_ids.insert(event.event_id);
  for(const auto& event:extra_events){
