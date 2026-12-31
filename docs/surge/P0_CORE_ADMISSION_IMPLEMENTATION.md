@@ -53,6 +53,7 @@ The retry path has been refactored to:
 - pass deterministic resolver outcomes (including `quote_not_found` / `quote_ambiguous`) into the next attempt;
 - instruct the model to remove the entire unsupported attribute/relation/phenomenon entry instead of inventing or composing a replacement quote;
 - distinguish context and input source strings and restate the exact codepoint-offset invariant;
+- align the base System prompt with the contract: evidence-free attributes remain explicitly unsupported, while relations and phenomena require valid evidence and abstentions do not;
 - preserve strict evidence validation and semantic scoring. No invalid span is accepted or silently rewritten.
 
 The evidence resolver now rejects a non-string/unhashable source identifier safely instead of raising a Python `TypeError`. Retry prompt newline encoding was also corrected so the retry guidance is separated from the preceding prompt text.
