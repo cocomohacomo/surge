@@ -51,6 +51,10 @@ int main() {
         membership_found = true;
     CHECK(information_found);
     CHECK(membership_found);
+    const auto duplicate = coordinator.admit(projection);
+    CHECK(duplicate.committed && duplicate.duplicate);
+    CHECK(duplicate.decision.evaluated);
+    CHECK(duplicate.decision.membership_weight == admitted.decision.membership_weight);
 
     auto stale = projection;
     stale.projection_id = "p-stale";
