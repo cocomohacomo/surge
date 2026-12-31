@@ -224,6 +224,10 @@ class ContextGraph {
   explicit ContextGraph(EventJournal& shared_journal);
   bool open();
   DeltaResult apply(const SemanticDelta& delta);
+  // Atomically commit graph mutations and caller-owned immutable domain events.
+  // Extra events share the graph delta's transaction, idempotency key and version.
+  DeltaResult apply_with_events(const SemanticDelta& delta,
+      const std::vector<JournalEvent>& extra_events);
   // Core-owned classification: persist a member beneath a deterministic typed
   // child cluster, creating the cluster and parent edge in the same delta.
   bool append_entity_reclamation(SemanticDelta& delta,
