@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace surge {
 
@@ -128,7 +129,7 @@ class CoreAdmissionCoordinator {
                 std::quoted(classification) >> result.decision.membership_weight >>
                 result.decision.association_affinity) ||
               decision_magic != "CAD1" || decision_projection != projection.projection_id ||
-              mask > 255U) {
+              source_state_version > graph_.state_version() || mask > 255U) {
             result.error = "JOURNAL_ADMISSION_DECISION_CORRUPT";
             return result;
           }
