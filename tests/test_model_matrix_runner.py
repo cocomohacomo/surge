@@ -130,15 +130,37 @@ class StructuredRunnerOutputTests(unittest.TestCase):
             "relations": [], "phenomena": [], "abstentions": []}
         self.assertFalse(validate_evidence_spans(malformed, {"text": "x", "context": ""})["valid"])
 
-    def test_evidence_validator_rejects_bool_offsets_and_missing_spans(self):
+    def test_evidence_validator_rejects_bool_offsets(self):
         from tools.run_structured_model_matrix import validate_evidence_spans
         case = {"text": "abc", "context": ""}
         prediction = {"attributes": [{"key": "x", "value": "a", "evidence_spans": [
             {"source": "text", "start": True, "end": 1, "quote": "a"}]}],
             "relations": [], "phenomena": [], "abstentions": []}
         self.assertFalse(validate_evidence_spans(prediction, case)["valid"])
-        prediction["attributes"][0]["evidence_spans"] = []
-        self.assertFalse(validate_evidence_spans(prediction, case)["valid"])
+
+    def test_empty_attribute_evidence_is_allowed_but_scored_unsupported(self):
+        from tools.run_structured_model_matrix import validate_evidence_spans
+        from tools.evaluate_gold_corpus import evaluate_case
+        case = {"case_id": "empty-evidence", "text": "abc", "context": "",
+                "gold": {"attributes": [], "relations": []}}
+        prediction = {"attributes": [{"key": "x", "value": "a", "polarity": "unknown",
+            "category": "context", "evidence_spans": []}],
+            "relations": [], "phenomena": [], "abstentions": []}
+        self.assertTrue(validate_evidence_spans(prediction, case)["valid"])
+        metrics = evaluate_case(case, prediction)
+        self.assertEqual(metrics["unsupported_attribute_count"], 1)
+        self.assertEqual(metrics["evidence_supported"], 0)
+
+    def test_abstention_does_not_require_evidence_but_relations_do(self):
+        from tools.run_structured_model_matrix import validate_evidence_spans
+        case = {"text": "abc", "context": ""}
+        abstention = {"attributes": [], "relations": [], "phenomena": [],
+                      "abstentions": [{"reason": "ambiguous"}]}
+        self.assertTrue(validate_evidence_spans(abstention, case)["valid"])
+        relation = {"attributes": [], "relations": [{"type": "r", "source": "a",
+                    "target": "b", "evidence_spans": []}], "phenomena": [],
+                    "abstentions": []}
+        self.assertFalse(validate_evidence_spans(relation, case)["valid"])
 
     def test_evidence_offsets_are_source_specific_for_context(self):
         from tools.run_structured_model_matrix import validate_evidence_spans
@@ -250,6 +272,44 @@ class StructuredRunnerOutputTests(unittest.TestCase):
             with patch.dict(os.environ, {"SURGE_JSON_MAX_RETRIES": value}):
                 with self.assertRaisesRegex(RuntimeError, "from 0 to 2"):
                     configured_json_retries()
+
+    def test_evidence_retry_hint_uses_exact_validation_errors(self):
+        from tools.run_structured_model_matrix import _retry_prompt_hint
+        hint = _retry_prompt_hint(
+            "evidence_validation_failed",
+            evidence_errors=["attributes[0].evidence_spans[0]_quote_offset_mismatch"],
+        )
+        self.assertIn("attributes[0].evidence_spans[0]_quote_offset_mismatch", hint)
+        self.assertIn("引用を推測・修正せず", hint)
+        self.assertIn("abstentionsにはevidence_spansは不要です", hint)
+
+    def test_evidence_retry_hint_identifies_unresolved_quotes(self):
+        from tools.run_structured_model_matrix import _retry_prompt_hint
+        hint = _retry_prompt_hint(
+            "evidence_validation_failed",
+            evidence_errors=["phenomena[0].evidence_spans[0]_quote_offset_mismatch"],
+            unresolved_evidence=[{
+                "path": "phenomena[0].evidence_spans[0]",
+                "reason": "quote_not_found",
+            }],
+        )
+        self.assertIn("quote_not_found", hint)
+        self.assertIn("要素全体を削除", hint)
+        self.assertIn("引用文を作ったり", hint)
+
+    def test_evidence_resolver_rejects_unhashable_source_without_crashing(self):
+        from tools.evidence_resolver import resolve_evidence_offsets
+        prediction = {
+            "attributes": [{
+                "key": "x", "value": "x",
+                "evidence_spans": [{
+                    "source": [], "start": 0, "end": 1, "quote": "x",
+                }],
+            }],
+        }
+        report = resolve_evidence_offsets(prediction, {"text": "x", "context": ""})
+        self.assertEqual(report["repaired"], 0)
+        self.assertEqual(report["unresolved"][0]["reason"], "invalid_source_or_quote")
 
     def test_generation_failure_reasons_are_classified(self):
         self.assertEqual(classify_generation_failure("", None, 0, False, None), "empty_output")

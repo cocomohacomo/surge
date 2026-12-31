@@ -30,7 +30,7 @@ def resolve_evidence_offsets(prediction, case):
                     report["unresolved"].append({"path": path, "reason": "span_not_object"})
                     continue
                 source_name, quote = span.get("source"), span.get("quote")
-                if source_name not in sources or not isinstance(quote, str) or not quote:
+                if not isinstance(source_name, str) or source_name not in sources or not isinstance(quote, str) or not quote:
                     report["unresolved"].append({"path": path, "reason": "invalid_source_or_quote"})
                     continue
                 source_text = sources[source_name]

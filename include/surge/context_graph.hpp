@@ -224,6 +224,10 @@ class ContextGraph {
   explicit ContextGraph(EventJournal& shared_journal);
   bool open();
   DeltaResult apply(const SemanticDelta& delta);
+  // Atomically commit graph mutations and caller-owned immutable domain events.
+  // Extra events share the graph delta's transaction, idempotency key and version.
+  DeltaResult apply_with_events(const SemanticDelta& delta,
+      const std::vector<JournalEvent>& extra_events);
   // Core-owned classification: persist a member beneath a deterministic typed
   // child cluster, creating the cluster and parent edge in the same delta.
   bool append_entity_reclamation(SemanticDelta& delta,
@@ -250,6 +254,8 @@ class ContextGraph {
   }
   bool prepare_events(const SemanticDelta& delta, std::vector<JournalEvent>& events, std::string& error) const;
   std::uint64_t state_version() const { return journal_->state_version(); }
+  // Read-only committed journal view used by Core admission idempotency recovery.
+  std::vector<JournalEvent> journal_events() const { return journal_->committed_events(); }
   // Read-only projection of the exact committed cognition state; no inference or mutation.
   CognitionObservation observe_cognition() const;
   // Read-only projection containing only the focused cognition cluster and its direct members.
