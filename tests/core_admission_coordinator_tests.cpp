@@ -92,5 +92,47 @@ int main() {
     CHECK(info1 && info2 && relation1 && relation2);
   }
   std::remove(path.c_str());
+
+  const std::string failure_path = "core_admission_coordinator_failure_test.journal";
+  std::remove(failure_path.c_str());
+  {
+    bool reject_append = false;
+    surge::EventJournal journal(failure_path,
+        [&](std::size_t) { return !reject_append; });
+    surge::ContextGraph graph(journal);
+    CHECK(graph.open());
+    surge::SemanticDelta seed;
+    seed.delta_id = "failure-seed";
+    seed.idempotency_key = "failure-seed";
+    seed.expected_state_version = graph.state_version();
+    seed.nodes.push_back({surge::GraphNode{"failure-cluster",
+        surge::NodeKind::Cluster, "seed", {}}});
+    CHECK(graph.apply(seed).committed);
+    const auto before = graph.state_version();
+
+    surge::MinimalProjectionEnvelope projection;
+    projection.projection_id = "failure-p";
+    projection.idempotency_key = "failure-idem";
+    projection.context_id = "failure-context";
+    projection.projector_profile_id = "test";
+    projection.projector_profile_version = "1";
+    projection.inventory_revision = before;
+    projection.projection.information = "atomic failure";
+    projection.projection.has_target_cluster = true;
+    projection.projection.target_cluster = "failure-cluster";
+    projection.projection.distance = 0.25;
+
+    reject_append = true;
+    surge::CoreAdmissionCoordinator coordinator(graph);
+    const auto failed = coordinator.admit(projection);
+    CHECK(!failed.committed);
+    CHECK(graph.state_version() == before);
+    const auto unchanged = graph.observe_cognition();
+    bool leaked_information = false;
+    for (const auto& node : unchanged.nodes)
+      leaked_information = leaked_information || node.id == "information:failure-p";
+    CHECK(!leaked_information);
+  }
+  std::remove(failure_path.c_str());
   return 0;
 }
