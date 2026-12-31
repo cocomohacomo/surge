@@ -457,7 +457,7 @@ def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None,
         ]
         detail = " 問題箇所: " + "、".join(details[:8]) if details else ""
         return (
-            "\\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
+            "\n前回出力はJSON Schemaに適合しましたが、Evidence Spanが原文に一致しませんでした。"
             "Context原文とInput原文を別々に確認し、quoteは選択した原文から連続した文字列をそのままコピーしてください。"
             "start/endはその原文内のUnicodeコードポイント位置で計算し、source[start:end] == quoteを満たしてください。"
             "quote_not_foundまたはquote_ambiguousのspanを持つ場合、そのspanを含む属性・関係・現象の要素全体を削除してください。"
@@ -474,12 +474,12 @@ def _retry_prompt_hint(failure_reason, schema_errors=None, evidence_errors=None,
                 paths.append(str(error.get("path", "/")))
         detail = " 対象パス: " + "、".join(paths) if paths else ""
         return (
-            "\\n前回出力はJSONでしたがCanonical JSON Schemaに不適合でした。"
+            "\n前回出力はJSONでしたがCanonical JSON Schemaに不適合でした。"
             "必須項目・型・enum・追加プロパティ禁止を守り、スキーマ適合JSONオブジェクト1個だけを再生成してください。"
             + detail
         )
     return (
-        "\\n前回出力はJSONオブジェクトとして読み取れませんでした。"
+        "\n前回出力はJSONオブジェクトとして読み取れませんでした。"
         "説明・Markdown・コードフェンス・前置き・複数オブジェクトを出さず、"
         "Canonical JSON Schemaに適合するJSONオブジェクト1個だけを生成してください。"
     )
