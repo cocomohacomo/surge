@@ -281,7 +281,7 @@ class StructuredRunnerOutputTests(unittest.TestCase):
         )
         self.assertIn("attributes[0].evidence_spans[0]_quote_offset_mismatch", hint)
         self.assertIn("引用を推測・修正せず", hint)
-        self.assertIn("abstentionsにはevidence_spansは必須ではありません", hint)
+        self.assertIn("abstentionsにはevidence_spansは不要です", hint)
 
     def test_evidence_retry_hint_identifies_unresolved_quotes(self):
         from tools.run_structured_model_matrix import _retry_prompt_hint
