@@ -273,6 +273,16 @@ class StructuredRunnerOutputTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "from 0 to 2"):
                     configured_json_retries()
 
+    def test_evidence_retry_hint_uses_exact_validation_errors(self):
+        from tools.run_structured_model_matrix import _retry_prompt_hint
+        hint = _retry_prompt_hint(
+            "evidence_validation_failed",
+            evidence_errors=["attributes[0].evidence_spans[0]_quote_offset_mismatch"],
+        )
+        self.assertIn("attributes[0].evidence_spans[0]_quote_offset_mismatch", hint)
+        self.assertIn("引用を推測・修正せず", hint)
+        self.assertIn("abstentionsにはevidence_spansは必須ではありません", hint)
+
     def test_generation_failure_reasons_are_classified(self):
         self.assertEqual(classify_generation_failure("", None, 0, False, None), "empty_output")
         self.assertEqual(classify_generation_failure("{broken", None, 0, False, None), "invalid_json")
