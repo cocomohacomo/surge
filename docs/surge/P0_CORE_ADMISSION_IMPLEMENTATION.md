@@ -45,6 +45,20 @@ The validator now:
 
 Regression tests cover these distinctions. This corrects contract alignment; it does not weaken semantic recognition thresholds or claim that unsupported attributes are correct.
 
+### Follow-up: remaining Recognition Quality failure
+
+The latest run on the pre-fix HEAD `06c7d2f` showed a separate failure after the contract-alignment correction above. The model produced schema-valid JSON, but several evidence quotes were not substrings of their declared source (`quote_not_found`). In the failing contradiction case, both an attribute and a phenomenon used fabricated or mismatched quotes. The bounded retry repeated the problem. This is a Projector/model grounding failure, not a Core Integrity failure.
+
+The retry path has been refactored to:
+- pass deterministic resolver outcomes (including `quote_not_found` / `quote_ambiguous`) into the next attempt;
+- instruct the model to remove the entire unsupported attribute/relation/phenomenon entry instead of inventing or composing a replacement quote;
+- distinguish context and input source strings and restate the exact codepoint-offset invariant;
+- preserve strict evidence validation and semantic scoring. No invalid span is accepted or silently rewritten.
+
+The evidence resolver now rejects a non-string/unhashable source identifier safely instead of raising a Python `TypeError`. Retry prompt newline encoding was also corrected so the retry guidance is separated from the preceding prompt text.
+
+These changes are expected to improve retry behavior but do not establish a fix until a workflow on the new HEAD completes. The underlying 0.6B model's semantic extraction quality remains a separate limitation; the previous run showed zero attribute/relation F1 in its engineering seed metrics, so a green evidence gate alone must not be interpreted as recognition-quality success.
+
 ## Verification added
 
 - Targeted C++ test covers target admission, stale revision rejection, no-target provisional admission, persisted Information/Membership, duplicate retry and graph restart replay.
