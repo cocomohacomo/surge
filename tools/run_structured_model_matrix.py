@@ -156,7 +156,7 @@ relationsは原文が明示する二項関係だけを格納します。typeは�
 evidence_spansは各属性・関係を直接支持する最短の連続原文範囲です。sourceはtextまたはcontext、startは0始まりUnicodeコードポイント位置、endは排他的、quoteは原文[source][start:end]と完全一致させます。1つの属性に複数根拠が必要なら複数spanを付けます。
 根拠範囲は各出力対象の値・意味・現象を直接支持する原文内の最短連続範囲にしてください。offsetは入力ごとに原文から計算し、プロンプト内の他の文章のoffset・quoteを流用しません。出力前に source[start:end] と quote の完全一致を確認してください。contextとtextは別々の原文としてoffsetを計算します。情報を推測せず、曖昧なら属性・関係・現象を無理に出力せずabstentionsを使用してください。
 空配列と判断保留を区別します。該当情報が入力に存在しない場合、その配列は空にします。情報は存在するが指示対象・値・極性・関係が曖昧、矛盾、または確定不能な場合は、推測で属性や関係を作らずabstentionsにreasonを記録します。単に情報がないことをabstentionにしません。
-現象判定はattributes/relationから推測せず、phenomena配列に独立して出力します。各要素はlabelと、その現象を直接支持するEvidence Spanを持ちます。4現象はnegation、contradiction、temporal_supersession、ambiguityです。根拠がなければ出力しません。\nEvidenceが取れない属性・関係・現象は出力しません。空配列は許容されます。"""
+現象判定はattributes/relationから推測せず、phenomena配列に独立して出力します。各要素はlabelと、その現象を直接支持するEvidence Spanを持ちます。4現象はnegation、contradiction、temporal_supersession、ambiguityです。根拠がなければ出力しません。\n属性は直接根拠を確定できない場合でもevidence_spansを空配列として出力できますが、その属性はunsupportedとして評価されます。関係と現象は有効なEvidence Spanを示せない場合は出力しません。abstentionsにEvidence Spanは不要です。"""
 
 PROMPT_TEMPLATE = (
     "<|im_start|>system\n{system}<|im_end|>\n"
