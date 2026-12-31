@@ -130,15 +130,37 @@ class StructuredRunnerOutputTests(unittest.TestCase):
             "relations": [], "phenomena": [], "abstentions": []}
         self.assertFalse(validate_evidence_spans(malformed, {"text": "x", "context": ""})["valid"])
 
-    def test_evidence_validator_rejects_bool_offsets_and_missing_spans(self):
+    def test_evidence_validator_rejects_bool_offsets(self):
         from tools.run_structured_model_matrix import validate_evidence_spans
         case = {"text": "abc", "context": ""}
         prediction = {"attributes": [{"key": "x", "value": "a", "evidence_spans": [
             {"source": "text", "start": True, "end": 1, "quote": "a"}]}],
             "relations": [], "phenomena": [], "abstentions": []}
         self.assertFalse(validate_evidence_spans(prediction, case)["valid"])
-        prediction["attributes"][0]["evidence_spans"] = []
-        self.assertFalse(validate_evidence_spans(prediction, case)["valid"])
+
+    def test_empty_attribute_evidence_is_allowed_but_scored_unsupported(self):
+        from tools.run_structured_model_matrix import validate_evidence_spans
+        from tools.evaluate_gold_corpus import evaluate_case
+        case = {"case_id": "empty-evidence", "text": "abc", "context": "",
+                "gold": {"attributes": [], "relations": []}}
+        prediction = {"attributes": [{"key": "x", "value": "a", "polarity": "unknown",
+            "category": "context", "evidence_spans": []}],
+            "relations": [], "phenomena": [], "abstentions": []}
+        self.assertTrue(validate_evidence_spans(prediction, case)["valid"])
+        metrics = evaluate_case(case, prediction)
+        self.assertEqual(metrics["unsupported_attribute_count"], 1)
+        self.assertEqual(metrics["evidence_supported"], 0)
+
+    def test_abstention_does_not_require_evidence_but_relations_do(self):
+        from tools.run_structured_model_matrix import validate_evidence_spans
+        case = {"text": "abc", "context": ""}
+        abstention = {"attributes": [], "relations": [], "phenomena": [],
+                      "abstentions": [{"reason": "ambiguous"}]}
+        self.assertTrue(validate_evidence_spans(abstention, case)["valid"])
+        relation = {"attributes": [], "relations": [{"type": "r", "source": "a",
+                    "target": "b", "evidence_spans": []}], "phenomena": [],
+                    "abstentions": []}
+        self.assertFalse(validate_evidence_spans(relation, case)["valid"])
 
     def test_evidence_offsets_are_source_specific_for_context(self):
         from tools.run_structured_model_matrix import validate_evidence_spans
