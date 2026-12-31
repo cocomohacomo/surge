@@ -34,6 +34,17 @@ Status: implementation branch; CI and deep-review verification pending.
    - Exact retries are detected before stale-inventory validation and return the original decision record.
    - Conflicting reuse of a projection ID or idempotency key is rejected.
 
+## CI defect found and corrected
+
+The Recognition Quality workflow previously treated an empty attribute `evidence_spans` array as an evidence-integrity error, although the normative v1.0 Projector Output Contract explicitly permits this case when no defensible source span exists and requires it to be scored as unsupported. The runtime validator also incorrectly required evidence on abstentions, while the canonical schema and contract require only a non-empty abstention reason.
+
+The validator now:
+- accepts an empty attribute span array as structurally valid; semantic evaluation still counts the attribute as unsupported;
+- accepts abstentions without evidence, while validating any spans they do provide;
+- continues to reject missing evidence for relations and phenomena, and rejects malformed or mismatched spans.
+
+Regression tests cover these distinctions. This corrects contract alignment; it does not weaken semantic recognition thresholds or claim that unsupported attributes are correct.
+
 ## Verification added
 
 - Targeted C++ test covers target admission, stale revision rejection, no-target provisional admission, persisted Information/Membership, duplicate retry and graph restart replay.
