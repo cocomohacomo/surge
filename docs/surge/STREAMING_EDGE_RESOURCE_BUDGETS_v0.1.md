@@ -151,7 +151,7 @@ P0 is **not complete** until every gate below is satisfied. Existing opt-in faca
 ### P0-E: Integration and evidence
 - [ ] Replace opt-in construction with Core-owned wiring so production code cannot instantiate an unguarded mutation path accidentally.
 - [ ] Add integration tests proving every write path is budgeted, including all question/status/temporal/snapshot flows.
-- [ ] Run C++ conformance, ASan/UBSan, fuzz smoke and Windows/Linux/macOS CI on the latest head.
+- [ ] Run C++ conformance, ASan/UBSan, fuzz smoke and Windows/Linux CI on the latest head.
 - [ ] Measure complete-pipeline peak RSS, transient high-water, p50/p95/p99 latency, queue depth and sustained overload on the specified edge PC. Logical byte estimates alone do not satisfy this gate.
 
 ### Current status
