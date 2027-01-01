@@ -36,8 +36,17 @@ def gate(core, recognition, expected):
         if status != "PASS":
             problems.append(track + ":" + str(status))
     passed = not problems
+    blocked = (not passed) and statuses["recognition_quality"] == "NOT_RUN" and all(
+        problem == "recognition_quality:NOT_RUN" for problem in problems
+    )
+    gate_status = "PASS" if passed else ("BLOCKED" if blocked else "FAIL")
     return {
-        "aggregate_gate": "PASS" if passed else "FAIL",
+        "aggregate_gate": gate_status,
+        "aggregate_reason": (
+            "all mandatory evidence tracks passed" if passed else
+            "independent held-out recognition evidence is unavailable" if blocked else
+            "one or more mandatory evidence or identity checks failed"
+        ),
         "tracks": statuses,
         "identities": identities,
         "expected_identity": expected,
