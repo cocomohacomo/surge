@@ -266,11 +266,14 @@ def summarize(report, identity_failures=None):
                     if isinstance(reason, str) and reason:
                         retry_reason_counts[reason] = retry_reason_counts.get(reason, 0) + 1
         complete_metrics = bool(rows) and len(semantic) == len(rows) and metric_shape_valid and counters_valid
+        # Execution integrity and model quality are separate dimensions.
+        # Valid inference is not an execution failure merely because semantic
+        # evidence validation failed or exhausted its bounded retry budget.
+        # Those outcomes remain visible in evidence_gate and retry_recovery_gate.
         execution_pass = (
             bool(rows) and case_coverage_valid and not invalid_json and not invalid_schema
             and not execution_errors and not timeouts and not missing_rss
-            and not nonzero_exit and complete_metrics and evidence_gate == "PASS"
-            and retry_audit_valid and retry_exhausted_cases == 0
+            and not nonzero_exit and complete_metrics and retry_audit_valid
         )
         model_reports.append({
             "name": model.get("name"), "cases": len(rows),
