@@ -47,15 +47,15 @@ The current CI performs four separate checks:
    within the same ABI major is rejected. Additive declarations require a
    minor-version increase.
 3. `tools/check_binary_abi.py` inspects the built shared library and verifies
-   that every manifest function is actually exported on Linux, macOS and
-   Windows.
+   that every manifest function is actually exported on Linux and
+   Windows, the supported CI targets.
 4. `surge_c_abi_layout_tests` emits pointer width, `sizeof`, `alignof`, and
    every public struct field's offset and size. Verbose CI logs retain the
-   observed layout for each supported OS.
+   observed layout for each CI-targeted OS.
 
 The current reviewed surface contains 65 C ABI functions and 17 public
-structures. CI validates the declaration and binary export surfaces on all
-three operating systems.
+structures. CI validates the declaration and binary export surfaces on Linux and
+Windows. macOS is outside the supported platform policy and is not a CI target.
 
 ## Remaining limitations
 
