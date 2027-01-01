@@ -46,3 +46,19 @@ The runner passes `schemas/surge-projector-output-v1.0.schema.json` directly to 
 ## Artifact handling
 
 The checked-in GitHub Actions workflow executes only the public synthetic seed corpus. The generated matrix report contains model outputs and may contain source-derived values and Evidence quotes. Do not upload reports produced from private or personal corpora to a public artifact store. A temporary prompt file prevents exposure through process arguments and GNU time command-line diagnostics, but it does not sanitize model output or downstream artifacts.
+
+## Gate semantics
+
+The model-matrix summary keeps three independent outcomes:
+- **Execution gate**: complete case/model coverage, successful process execution,
+  valid JSON and canonical schema, complete metrics, and a valid retry audit.
+- **Evidence gate**: whether every generated evidence span is grounded in the
+  declared source text. A schema-valid output can still fail this gate.
+- **Retry-recovery gate**: whether bounded retries recovered every retryable
+  failure. Exhaustion caused by semantic evidence validation is a quality/retry
+  result, not an infrastructure execution failure.
+
+A PASS in the execution gate does not qualify semantic recognition. Evidence
+and retry failures remain explicit and must not be hidden or converted into a
+recognition-quality PASS. The independent-adjudication requirement remains
+unchanged.
