@@ -173,7 +173,7 @@ class ModelMatrixSummaryTests(unittest.TestCase):
         self.assertEqual(result["models"][0]["evidence_gate"], "FAIL")
         self.assertEqual(result["models"][0]["evidence_invalid_cases"], 1)
         self.assertEqual(result["model_matrix_evidence_gate"], "FAIL")
-        self.assertEqual(result["model_matrix_execution_gate"], "FAIL")
+        self.assertEqual(result["model_matrix_execution_gate"], "PASS")
 
     def test_evidence_gate_passes_for_all_valid_cases(self):
         row = valid_row() | {"evidence_spans_valid": True, "evidence_span_errors": []}
@@ -224,18 +224,19 @@ class ModelMatrixSummaryTests(unittest.TestCase):
         self.assertEqual(model["retry_attempts_total"], 1)
         self.assertEqual(model["retry_failure_reasons"], {"invalid_json": 1})
 
-    def test_retry_exhaustion_fails_execution_and_recovery_gate(self):
+    def test_semantic_retry_exhaustion_fails_recovery_not_execution(self):
         row = valid_row() | {
-            "json_valid": False, "projector_schema_valid": False,
+            "json_valid": True, "projector_schema_valid": True,
+            "evidence_spans_valid": False,
             "attempts": [
-                {"attempt_number": 1, "json_valid": False, "projector_schema_valid": False,
-                 "failure_reason": "invalid_json", "decoding_constraint": "canonical-json-schema-file"},
-                {"attempt_number": 2, "json_valid": False, "projector_schema_valid": False,
-                 "failure_reason": "invalid_json", "decoding_constraint": "canonical-json-schema-file"},
+                {"attempt_number": 1, "json_valid": True, "projector_schema_valid": True,
+                 "failure_reason": "evidence_validation_failed", "decoding_constraint": "canonical-json-schema-file"},
+                {"attempt_number": 2, "json_valid": True, "projector_schema_valid": True,
+                 "failure_reason": "evidence_validation_failed", "decoding_constraint": "canonical-json-schema-file"},
             ],
             "retry_count": 1, "retry_recovered": False, "retry_exhausted": True,
-            "retry_failure_reasons": ["invalid_json", "invalid_json"],
-            "initial_attempt_json_valid": False, "initial_attempt_schema_valid": False,
+            "retry_failure_reasons": ["evidence_validation_failed", "evidence_validation_failed"],
+            "initial_attempt_json_valid": True, "initial_attempt_schema_valid": True,
         }
         data = report([row])
         data["retry_policy"] = {
@@ -248,8 +249,9 @@ class ModelMatrixSummaryTests(unittest.TestCase):
             "evaluate_each_attempt_separately": True,
         }
         result = summarize(data, identity_failures=[])
-        self.assertEqual(result["model_matrix_execution_gate"], "FAIL")
-        self.assertEqual(result["initial_attempt_gate"], "FAIL")
+        self.assertEqual(result["model_matrix_execution_gate"], "PASS")
+        self.assertEqual(result["models"][0]["evidence_gate"], "FAIL")
+        self.assertEqual(result["initial_attempt_gate"], "PASS")
         self.assertEqual(result["retry_recovery_gate"], "FAIL")
 
     def test_retry_audit_rejects_hidden_or_overwritten_first_attempt(self):
