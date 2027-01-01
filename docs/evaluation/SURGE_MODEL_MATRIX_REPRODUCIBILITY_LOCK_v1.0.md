@@ -49,16 +49,24 @@ The checked-in GitHub Actions workflow executes only the public synthetic seed c
 
 ## Gate semantics
 
-The model-matrix summary keeps three independent outcomes:
-- **Execution gate**: complete case/model coverage, successful process execution,
-  valid JSON and canonical schema, complete metrics, and a valid retry audit.
+The model-matrix summary reports independent dimensions, but the execution
+eligibility gate remains fail-closed on experiment identity:
+- **Execution gate**: requires a completed immutable identity audit (model lock,
+  runtime revision, schema/corpus digests and source commit), complete
+  case/model coverage, successful process execution, valid JSON and canonical
+  schema, complete metrics, and a valid retry audit. An identity audit that is
+  missing or failed prevents an execution-gate PASS.
 - **Evidence gate**: whether every generated evidence span is grounded in the
   declared source text. A schema-valid output can still fail this gate.
+- **Initial-attempt gate**: whether the first generation attempt was valid,
+  before any retry can recover it.
 - **Retry-recovery gate**: whether bounded retries recovered every retryable
   failure. Exhaustion caused by semantic evidence validation is a quality/retry
   result, not an infrastructure execution failure.
 
-A PASS in the execution gate does not qualify semantic recognition. Evidence
-and retry failures remain explicit and must not be hidden or converted into a
-recognition-quality PASS. The independent-adjudication requirement remains
-unchanged.
+When a test isolates Evidence behavior, it must explicitly provide a passing
+identity audit; otherwise it is testing the fail-closed identity prerequisite
+as well. A PASS in the execution gate does not qualify semantic recognition.
+Evidence, initial-attempt and retry failures remain explicit and must not be
+hidden or converted into a recognition-quality PASS. The
+independent-adjudication requirement remains unchanged.
