@@ -58,8 +58,9 @@ and atomically renamed over the primary generation.
 
 ## Supported deployment assumptions
 
-1. Local NTFS on Windows, or local POSIX filesystems with working `fsync`,
-   atomic same-filesystem rename, and directory synchronization.
+1. Local NTFS on Windows, or local Linux POSIX filesystems with working
+   `fsync`, atomic same-filesystem rename, and directory synchronization.
+   macOS is outside the supported platform policy and is not a qualification target.
 2. Journal, lock, temporary, primary, and backup files reside on the same
    filesystem.
 3. Storage hardware honors flush requests.
@@ -73,7 +74,7 @@ require independent qualification and are not covered by this contract.
 CI exercises snapshot writer exclusion, pre-rename and post-rename failure
 injection, frame append/sync fault injection, truncated journal tails,
 checksum corruption, competing writer processes, interrupted snapshot streams,
-corrupt primary fallback, and atomic replacement on Linux, macOS, and Windows.
+corrupt primary fallback, and atomic replacement on Linux and Windows.
 These tests validate software recovery paths. They do not simulate physical
 power removal or prove hardware-level persistence.
 
