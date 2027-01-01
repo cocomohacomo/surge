@@ -169,11 +169,21 @@ class ModelMatrixSummaryTests(unittest.TestCase):
 
     def test_evidence_gate_fails_on_invalid_spans(self):
         row = valid_row() | {"evidence_spans_valid": False, "evidence_span_errors": ["quote mismatch"]}
-        result = summarize(report([row]))
+        # Isolate the Evidence dimension: the immutable experiment identity audit
+        # is explicitly satisfied, while the source-grounding result remains FAIL.
+        result = summarize(report([row]), identity_failures=[])
+        self.assertEqual(result["identity_gate"], "PASS")
         self.assertEqual(result["models"][0]["evidence_gate"], "FAIL")
         self.assertEqual(result["models"][0]["evidence_invalid_cases"], 1)
         self.assertEqual(result["model_matrix_evidence_gate"], "FAIL")
         self.assertEqual(result["model_matrix_execution_gate"], "PASS")
+
+    def test_identity_audit_not_run_fails_closed(self):
+        row = valid_row() | {"evidence_spans_valid": False, "evidence_span_errors": ["quote mismatch"]}
+        result = summarize(report([row]))
+        self.assertEqual(result["identity_gate"], "NOT_RUN")
+        self.assertEqual(result["model_matrix_evidence_gate"], "FAIL")
+        self.assertEqual(result["model_matrix_execution_gate"], "FAIL")
 
     def test_evidence_gate_passes_for_all_valid_cases(self):
         row = valid_row() | {"evidence_spans_valid": True, "evidence_span_errors": []}
